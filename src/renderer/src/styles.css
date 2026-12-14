@@ -266,3 +266,8 @@ pre.code { background: #0b0e12; border: 1px solid var(--border); border-radius: 
 .load-progress .progress { height: 8px; }
 .load-pct { font-weight: 700; color: var(--text); font-variant-numeric: tabular-nums; min-width: 38px; }
 .chat-loading { background: var(--panel); border: 1px solid var(--border); border-radius: var(--radius); padding: 10px 14px; }
+
+.flux-references { display: grid; grid-template-columns: repeat(auto-fill, minmax(118px, 1fr)); gap: 10px; }
+.flux-references img { width: 100%; height: 108px; object-fit: contain; border-radius: 6px; background: #80808018; }
+.flux-references .row { justify-content: space-between; }
+.flux-references button { padding: 4px 7px; }

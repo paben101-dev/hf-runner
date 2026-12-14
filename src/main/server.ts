@@ -5,7 +5,7 @@ import net from 'node:net'
 import path from 'node:path'
 import { spawn, type ChildProcess } from 'node:child_process'
 import type { EngineId, LibraryModel, LoadProgress, Precision, ServerStartOptions, ServerStatus, Settings } from '@shared/types'
-import { COMPONENT_ROLE_LABEL, hasComponentCatalog } from '@shared/diffusion'
+import { COMPONENT_ROLE_LABEL, hasComponentCatalog, isFlux3 } from '@shared/diffusion'
 import { standaloneBlock } from '@shared/quant'
 import { argValue, assertCommand, buildCommand, DEFAULT_COMMANDS, type CommandVars } from '@shared/command'
 import { engineForFormat } from '@shared/engines'
@@ -148,7 +148,8 @@ export class ServerManager extends EventEmitter {
       precision: spec.precision,
       buildInfo: spec.buildInfo,
       vision: model.vision,
-      referenceImageReady: spec.engine === 'sdcpp' && (args.includes('--llm_vision') || model.header?.diffusion?.family === 'qwen_image_2.1_pe_i2i'),
+      diffusionFamily: model.header?.diffusion?.family,
+      referenceImageReady: spec.engine === 'sdcpp' && (isFlux3(model.header?.diffusion?.family) || args.includes('--llm_vision') || model.header?.diffusion?.family === 'qwen_image_2.1_pe_i2i'),
       logTail: [],
     })
 

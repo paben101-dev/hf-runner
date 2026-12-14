@@ -4,6 +4,7 @@ import fsp from 'node:fs/promises'
 import path from 'node:path'
 import { shell } from 'electron'
 import type { GeneratedImage, ImageCapabilities, ImageGenParams, ImageGenStatus } from '@shared/types'
+import { FLUX3_FLOW_SHIFT, FLUX3_REFERENCE_LIMIT, isFlux3 } from '@shared/diffusion'
 import { sleep } from '@shared/async'
 import { L } from '@shared/i18n'
 import type { ServerManager } from './server'
@@ -74,28 +75,43 @@ export class ImageGenManager extends EventEmitter {
     }
   }
 
-  async generate(params: ImageGenParams, referenceImage?: string): Promise<ImageGenStatus> {
+  async generate(params: ImageGenParams, referenceImage?: string | string[]): Promise<ImageGenStatus> {
     if (this.status.state === 'generating') throw new Error(L('別の画像を生成中です', 'Another image is being generated'))
     const { port, modelName } = this.base()
-    if (referenceImage && !this.deps.server.getStatus().referenceImageReady) {
+    const server = this.deps.server.getStatus()
+    const flux3 = isFlux3(server.diffusionFamily)
+    const refs = Array.isArray(referenceImage) ? referenceImage : referenceImage ? [referenceImage] : []
+    const limit = flux3 ? FLUX3_REFERENCE_LIMIT : 1
+    if (refs.length > limit) throw new Error(L(`入力画像は最大${limit}枚です`, `Use at most ${limit} reference images`))
+    if (refs.length && !server.referenceImageReady) {
       throw new Error(L('画像入力に対応したモデルを起動してください', 'Load a model with image input enabled'))
     }
     // ランダムシードは自分で決めて記録する (同じ画像を再現できるように)
     const seed = params.seed >= 0 ? Math.floor(params.seed) : Math.floor(Math.random() * 2 ** 31)
-    const used: ImageGenParams = { ...params, seed, width: snap8(params.width), height: snap8(params.height) }
+    const grid = flux3 ? 16 : 8
+    const snap = (n: number) => Math.max(64, Math.round(n / grid) * grid)
+    const used: ImageGenParams = { ...params, seed, width: snap(params.width), height: snap(params.height) }
+    if (flux3) used.flowShift ??= FLUX3_FLOW_SHIFT
+    else delete used.flowShift
+    if (!flux3 || !refs.length) delete used.imageCfg
     // 二重投入を防ぐため、リクエストを送る前に「生成中」にしておく (送信に失敗したら error に戻す)
     const startedAt = Date.now()
     this.setStatus({ state: 'generating', steps: used.steps, startedAt, elapsedMs: 0 })
     const body = {
       prompt: used.prompt,
-      ...(referenceImage ? { ref_images: [referenceImage] } : {}),
+      ...(refs.length ? { ref_images: refs } : {}),
       negative_prompt: used.negativePrompt,
       width: used.width,
       height: used.height,
       seed,
       batch_count: 1,
       output_format: 'png',
-      sample_params: { sample_steps: used.steps, guidance: { txt_cfg: used.cfgScale }, ...(used.sampler ? { sample_method: used.sampler } : {}) },
+      sample_params: {
+        sample_steps: used.steps,
+        guidance: { txt_cfg: used.cfgScale, ...(used.imageCfg != null ? { img_cfg: used.imageCfg } : {}) },
+        ...(used.sampler ? { sample_method: used.sampler } : {}),
+        ...(flux3 ? { scheduler: 'discrete', flow_shift: used.flowShift } : {}),
+      },
     }
     let job: { id: string; poll_url?: string }
     try {
@@ -189,6 +205,13 @@ export class ImageGenManager extends EventEmitter {
     return out.filter((g): g is GeneratedImage => g !== null).sort((a, b) => b.createdAt.localeCompare(a.createdAt))
   }
 
+  async readReference(name: string): Promise<Uint8Array> {
+    if (!/^[^/\\:]+\.png$/.test(name) || name.includes('..')) throw new Error('Invalid gallery image')
+    const file = path.join(this.deps.imagesDir, name)
+    if (!(await fsp.lstat(file)).isFile()) throw new Error('Invalid gallery image')
+    return fsp.readFile(file)
+  }
+
   async remove(file: string): Promise<void> {
     const abs = path.resolve(file)
     const root = path.resolve(this.deps.imagesDir)
@@ -206,9 +229,4 @@ export class ImageGenManager extends EventEmitter {
     this.status = s
     this.emit('status', this.getStatus())
   }
-}
-
-/** 拡散モデルは 8 の倍数 (潜在空間の 1 ピクセル = 8px) が前提 */
-function snap8(n: number): number {
-  return Math.max(64, Math.round(n / 8) * 8)
 }

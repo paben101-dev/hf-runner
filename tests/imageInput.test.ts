@@ -6,7 +6,7 @@ import type { ServerManager } from '../src/main/server'
 vi.mock('electron', () => ({ shell: {} }))
 afterEach(() => { vi.unstubAllGlobals() })
 
-it('offers image input only for Qwen families that can take references', () => {
+it('keeps Qwen reference support separate from text-only models', () => {
   expect(['qwen_image', 'qwen_image_2.1', 'qwen_image_2.1_pe_i2i'].every(supportsReferenceImage)).toBe(true)
   expect(['flux', 'sdxl', 'qwen_image_2.1_pe_t2i'].some(supportsReferenceImage)).toBe(false)
 })

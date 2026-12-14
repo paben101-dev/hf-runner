@@ -12,6 +12,11 @@ const ARCH_FAMILY: Record<string, string> = {
   sd3: 'sd3',
   flux: 'flux',
   flux2: 'flux2',
+  flux3: 'flux3',
+  flux3_klein: 'flux3',
+  'flux3-klein': 'flux3',
+  'flux3-klein-base': 'flux3_base',
+  flux3_klein_base: 'flux3_base',
   chroma: 'flux',
   qwen_image: 'qwen_image',
   'qwen-image': 'qwen_image',
@@ -38,7 +43,7 @@ const ARCH_FAMILY: Record<string, string> = {
 const SINGLE_FILE_FAMILIES = new Set(['sd1', 'sd2', 'sdxl'])
 
 /** アーキテクチャ名だけでは 1 ファイル完結か判断できない (テンソル名まで読む必要がある) 系統か */
-export const needsTensorCheck = (family: string) => SINGLE_FILE_FAMILIES.has(family)
+export const needsTensorCheck = (family: string) => family === 'flux' || SINGLE_FILE_FAMILIES.has(family)
 
 export interface DiffusionInfo {
   /** 系統 (sd1 / sdxl / unet / flux / qwen_image / qwen_image_2.1 / qwen_image_2.1_pe_t2i / sd3 / dit …) */
@@ -83,7 +88,7 @@ export function detectDiffusion(arch: string | undefined, tensorNames: string[] 
   if (byArch) {
     const byKeys = detectDiffusionByKeys(tensorNames)
     // テンソル名の方が細かく分かる場合 (arch=qwen_image でも中身が 2.1 など) はそちらを採る
-    const family = byKeys && byKeys.family.startsWith(`${byArch}_`) ? byKeys.family : byArch
+    const family = byKeys && (byKeys.family.startsWith(`${byArch}_`) || (byArch === 'flux' && byKeys.family === 'flux3')) ? byKeys.family : byArch
     // sd1 / sdxl でもテンソル名が分かっていればそれで判断する (ComfyUI-GGUF の変換は UNet 単体でもこの名前を書く)
     const singleFile = byKeys ? byKeys.singleFile : SINGLE_FILE_FAMILIES.has(byArch)
     return { family, singleFile }
@@ -99,7 +104,8 @@ export function detectDiffusionByKeys(keys: string[]): DiffusionInfo | null {
   const under = (name: string) => anyOf(name, `model.diffusion_model.${name}`, `diffusion_model.${name}`)
 
   let family: string | null = null
-  if (under('double_blocks') || under('single_blocks')) family = 'flux'
+  if (under('emb_in.image') && (under('txt_mode_blocks') || under('single_blocks') || under('single_transformer_blocks'))) family = 'flux3'
+  else if (under('double_blocks') || under('single_blocks')) family = 'flux'
   else if (under('joint_blocks')) family = 'sd3'
   else if (under('transformer_blocks') && under('modulation')) family = 'qwen_image_2.1'
   else if (under('transformer_blocks') && under('time_text_embed')) family = 'qwen_image'
@@ -118,6 +124,10 @@ export function detectDiffusionByKeys(keys: string[]): DiffusionInfo | null {
 /** ファイル名でしか区別できない派生 (Qwen-Image 2.1 の PE-T2I / PE-I2I は専用のテキストエンコーダーを使う) */
 export function refineFamilyByName(info: DiffusionInfo | null, fileName: string): DiffusionInfo | null {
   if (!info) return null
+  // Official checkpoints share the filename model.safetensors, so include the repository directory.
+  if (info.family === 'flux3' || (info.family === 'flux' && /flux[-_.]?3[-_ .]*(image[-_ .]*)?klein/i.test(fileName))) {
+    return { ...info, family: /(?:^|[-_. /])base(?:[-_. /]|$)/i.test(fileName) ? 'flux3_base' : 'flux3' }
+  }
   if (info.family === 'qwen_image_2.1') {
     if (/pe[-_]i2i/i.test(fileName)) return { ...info, family: 'qwen_image_2.1_pe_i2i' }
     if (/pe[-_]t2i/i.test(fileName)) return { ...info, family: 'qwen_image_2.1_pe_t2i' }
@@ -137,6 +147,8 @@ export const DIFFUSION_FAMILY_LABEL: Record<string, string> = {
   sd3: 'Stable Diffusion 3',
   flux: 'FLUX.1',
   flux2: 'FLUX.2',
+  flux3: 'FLUX.3 Image Klein',
+  flux3_base: 'FLUX.3 Image Klein Base',
   qwen_image: 'Qwen-Image',
   'qwen_image_2.1': 'Qwen-Image 2.1',
   'qwen_image_2.1_pe_t2i': 'Qwen-Image 2.1 PE-T2I',
@@ -182,8 +194,18 @@ export function missingComponents<T extends { role: ComponentRole; present: bool
   return includeVision && !required.length ? missing : required
 }
 
+export const isFlux3 = (family?: string) => family === 'flux3' || family === 'flux3_base'
+export const FLUX3_REFERENCE_LIMIT = 10
+export const FLUX3_FLOW_SHIFT = 6.93
+
+// Keep distinctive keys even if a large checkpoint exhausts the prefix cache.
+export function flux3Marker(name: string): string | undefined {
+  const key = name.replace(/^(?:model\.)?diffusion_model\./, '')
+  return /^(emb_in\.image|txt_mode_blocks|single_blocks|single_transformer_blocks)\./.exec(key)?.[1]
+}
+
 export function supportsReferenceImage(family: string): boolean {
-  return ['qwen_image', 'qwen_image_2.1', 'qwen_image_2.1_pe_i2i'].includes(family)
+  return isFlux3(family) || ['qwen_image', 'qwen_image_2.1', 'qwen_image_2.1_pe_i2i'].includes(family)
 }
 
 export interface ComponentSource {
@@ -212,6 +234,13 @@ const APACHE: ComponentLicense = { name: 'Apache-2.0', url: 'https://www.apache.
 
 /** 入手先リポジトリ → ライセンス (2026-09 時点の各リポジトリの表記)。載っていないものは Apache-2.0 */
 const COMPONENT_LICENSES: Record<string, ComponentLicense> = {
+  'black-forest-labs/flux-3-image-klein': {
+    name: 'FLUX.3 Image Klein',
+    url: 'https://huggingface.co/black-forest-labs/flux-3-image-klein',
+    get restriction() {
+      return L('配布元のライセンスを確認してください', 'Review the license on the model card')
+    },
+  },
   'Comfy-Org/stable-diffusion-3.5-fp8': {
     name: 'Stability AI Community License',
     url: 'https://huggingface.co/stabilityai/stable-diffusion-3.5-large/blob/main/LICENSE.md',
@@ -264,10 +293,23 @@ const T5XXL: ComponentSpec = {
     src('comfyanonymous/flux_text_encoders', 't5xxl_fp16.safetensors', 9334, 'T5-XXL fp16', ['元の精度。RAM を約 10GB 使う', 'Original precision. Uses about 10GB of RAM']),
   ],
 }
+const FLUX3_PARTS: ComponentSpec[] = [
+  { role: 'vae', options: [src('black-forest-labs/flux-3-image-klein', 'ae.safetensors', 321, 'FLUX.2 VAE')] },
+  {
+    role: 'llm',
+    options: [
+      src('Qwen/Qwen3-VL-4B-Instruct-GGUF', 'Qwen3VL-4B-Instruct-Q4_K_M.gguf', 2380, 'Qwen3-VL 4B Q4_K_M'),
+      src('Qwen/Qwen3-VL-4B-Instruct-GGUF', 'Qwen3-VL-4B-Instruct-Q4_K_M.gguf', 2380, 'Qwen3-VL 4B Q4_K_M'),
+    ],
+  },
+]
+
 const QWEN21_VAE: ComponentSpec = { role: 'vae', options: [src('Comfy-Org/Qwen-Image-2.1', 'vae/qwen_image_2.1_vae_bf16.safetensors', 644, 'Qwen-Image 2.1 VAE')] }
 
 /** 系統 → 必要な部品。1 ファイル完結の系統 (sd1 / sdxl) は空 */
 export const COMPONENT_CATALOG: Record<string, ComponentSpec[]> = {
+  flux3: FLUX3_PARTS,
+  flux3_base: FLUX3_PARTS,
   flux: [FLUX_VAE, CLIP_L, T5XXL],
   sd3: [
     CLIP_L,
@@ -320,6 +362,7 @@ export const isCatalogComponentPath = (rel: string) => CATALOG_PATHS.has(rel.toL
 
 /** 系統ごとの生成パラメータの既定値 (stable-diffusion.cpp のドキュメントに準拠) */
 export function familyDefaults(family: string, fileName = ''): { steps: number; cfgScale: number; width: number; height: number } {
+  if (isFlux3(family)) return { width: 1024, height: 1024, steps: family === 'flux3' ? 16 : 20, cfgScale: family === 'flux3' ? 1 : 3.5 }
   if (family === 'flux') return /schnell/i.test(fileName) ? { steps: 4, cfgScale: 1, width: 1024, height: 1024 } : { steps: 20, cfgScale: 1, width: 1024, height: 1024 }
   if (family.startsWith('qwen_image_2.1')) return { steps: 20, cfgScale: 6, width: 1024, height: 1024 }
   if (family === 'qwen_image') return { steps: 20, cfgScale: 2.5, width: 1024, height: 1024 }

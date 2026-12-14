@@ -182,9 +182,10 @@ export function registerIpc(ctx: IpcContext): void {
 
   // 画像生成
   ipcMain.handle('image:capabilities', () => images.capabilities())
-  ipcMain.handle('image:generate', (_e, params: ImageGenParams, referenceImage?: string) => images.generate(params, referenceImage))
+  ipcMain.handle('image:generate', (_e, params: ImageGenParams, referenceImage?: string | string[]) => images.generate(params, referenceImage))
   ipcMain.handle('image:cancel', () => images.cancel())
   ipcMain.handle('image:status', () => images.getStatus())
+  ipcMain.handle('image:reference', (_e, name: string) => images.readReference(name))
   ipcMain.handle('image:list', () => images.list())
   ipcMain.handle('image:remove', (_e, file: string) => images.remove(file))
   ipcMain.handle('image:openFolder', () => images.openFolder())

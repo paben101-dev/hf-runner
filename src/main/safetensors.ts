@@ -3,7 +3,7 @@ import path from 'node:path'
 import type { ModelHeaderInfo } from '@shared/types'
 import { headerFromConfig, parseHfConfig } from '@shared/config'
 import { L } from '@shared/i18n'
-import { describeUnsupportedDtype, detectDiffusionByKeys, isUnsupportedSdcppTensor, refineFamilyByName, type DiffusionInfo } from '@shared/diffusion'
+import { describeUnsupportedDtype, detectDiffusionByKeys, isUnsupportedSdcppTensor, refineFamilyByName, flux3Marker, type DiffusionInfo } from '@shared/diffusion'
 
 export interface SafetensorsHeader {
   paramCount: number
@@ -31,6 +31,8 @@ export function parseSafetensorsHeaderJson(json: Record<string, { dtype?: string
   for (const [key, t] of Object.entries(json)) {
     if (key === '__metadata__') continue
     tensorCount++
+    const marker = flux3Marker(key)
+    if (marker) prefixes.add(marker)
     if (prefixes.size < MAX_PREFIXES) prefixes.add(keyPrefix(key))
     if (Array.isArray(t.shape)) paramCount += t.shape.reduce((a, b) => a * b, 1)
     dtype ??= t.dtype
@@ -71,7 +73,7 @@ export function diffusionInfoFromHeader(h: SafetensorsHeader, fileName: string):
  */
 export async function readDiffusionCheckpoint(file: string): Promise<ModelHeaderInfo | null> {
   const h = await readSafetensorsHeader(file)
-  const diffusion = diffusionInfoFromHeader(h, path.basename(file))
+  const diffusion = diffusionInfoFromHeader(h, path.basename(path.dirname(file)) + '/' + path.basename(file))
   if (!diffusion) return null
   return {
     format: 'diffusion',

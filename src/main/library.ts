@@ -222,7 +222,7 @@ export class LibraryManager extends EventEmitter {
     if (!st) return null
     const cached = this.headerCache.get(abs)
     if (cached && cached.mtimeMs === st.mtimeMs) return cached.header
-    const header = await parseGgufHeader(fileSource(abs), { parseTensors: true, fileName: path.basename(abs) }).catch(() => null)
+    const header = await parseGgufHeader(fileSource(abs), { parseTensors: true, fileName: toPosix(path.join(path.basename(path.dirname(abs)), path.basename(abs))) }).catch(() => null)
     this.headerCache.set(abs, { mtimeMs: st.mtimeMs, header })
     return header
   }
