@@ -215,7 +215,7 @@ export class HfClient {
   /** ダウンロードせずに GGUF のヘッダ(アーキテクチャ・レイヤー数など)だけを読む */
   async remoteHeader(repoId: string, filePath: string): Promise<ModelHeaderInfo> {
     const src = remoteSource(this.fileUrl(repoId, filePath), this.headers())
-    return parseGgufHeader(src, { stopAtTokenizer: true, parseTensors: false, maxBytes: 32 * 1024 * 1024, fileName: path.posix.basename(filePath) })
+    return parseGgufHeader(src, { stopAtTokenizer: true, parseTensors: false, maxBytes: 32 * 1024 * 1024, fileName: path.posix.join(repoId, filePath) })
   }
 
   /**
@@ -241,7 +241,7 @@ export class HfClient {
   }
 
   private async diffusionCheckUncached(repoId: string, filePath: string): Promise<DiffusionInfo | null> {
-    const fileName = path.posix.basename(filePath)
+    const fileName = path.posix.join(repoId, filePath)
     // 同じ先頭部分を 2 回読むことがある (下記) ので、取得済みの範囲はメモリに残す
     const src = cachingSource(remoteSource(this.fileUrl(repoId, filePath), this.headers()))
     if (/\.gguf$/i.test(filePath)) {

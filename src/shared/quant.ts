@@ -246,6 +246,7 @@ export function selectTransformersFiles(files: HFFile[]): HFFile[] {
 export function buildDiffusionEntries(files: HFFile[], repoId?: string): ModelEntry[] {
   const repoParams = repoId ? parseParamsB(repoId.split('/').pop() ?? '') : null
   return files
+    .filter((f) => !(/flux[-_.]?3[-_ ]image[-_ ]klein/i.test(repoId ?? '') && /^ae\.safetensors$/i.test(f.path)))
     .filter((f) => !f.path.includes('/') && /\.(safetensors|gguf)$/i.test(f.path) && f.size >= 100 * 1024 * 1024)
     .map((f) => {
       const base = f.path.replace(/\.(safetensors|gguf)$/i, '')

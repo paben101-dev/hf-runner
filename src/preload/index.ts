@@ -97,6 +97,7 @@ const api: Api = {
     cancel: () => invoke('image:cancel'),
     status: () => invoke('image:status'),
     list: () => invoke('image:list'),
+    readReference: (name) => invoke('image:reference', name),
     remove: (file) => invoke('image:remove', file),
     openFolder: () => invoke('image:openFolder'),
     onStatus: (cb) => on('image:status', cb),

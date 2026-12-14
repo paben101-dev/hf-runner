@@ -1,7 +1,7 @@
 import fs from 'node:fs'
 import path from 'node:path'
 import type { ComponentStatus, ModelEntry, RepoFilesResult, Settings } from '@shared/types'
-import { COMPONENT_CATALOG, COMPONENT_ROLE_LABEL, componentLicense, missingComponents, type ComponentRole, type ComponentSource } from '@shared/diffusion'
+import { COMPONENT_CATALOG, COMPONENT_ROLE_LABEL, isFlux3, componentLicense, missingComponents, type ComponentRole, type ComponentSource } from '@shared/diffusion'
 import { componentKey, downloadJobId } from '@shared/jobs'
 import { L } from '@shared/i18n'
 import { repoDir, type DownloadManager } from './downloads'
@@ -56,7 +56,10 @@ export class ComponentManager {
     const entries = await Promise.all(
       missing.map(async (s): Promise<[ComponentStatus, ModelEntry]> => {
         const files = await listing(s.repo)
-        const file = [...files.entries, ...files.mmproj, ...files.diffusionEntries].flatMap((e) => e.files).concat(files.otherFiles).find((f) => f.path === s.path)
+        const candidates = [...files.entries, ...files.mmproj, ...files.diffusionEntries].flatMap((e) => e.files).concat(files.otherFiles)
+        const file = candidates.find((f) => f.path === s.path) ?? (isFlux3(family) && s.role === 'llm'
+          ? candidates.find((f) => COMPONENT_CATALOG[family].some((part) => part.role === s.role && part.options.some((o) => o.repo === s.repo && o.path === f.path)))
+          : undefined)
         if (!file) throw new Error(L(`${s.repo} に ${s.path} が見つかりません`, `${s.path} was not found in ${s.repo}`))
         return [
           s,

@@ -1,6 +1,6 @@
 import fsp from 'node:fs/promises'
 import type { ModelHeaderInfo } from '@shared/types'
-import { detectDiffusion, refineFamilyByName } from '@shared/diffusion'
+import { detectDiffusion, refineFamilyByName, flux3Marker } from '@shared/diffusion'
 import { FORK_TENSOR_TYPE_MIN, missingLayers } from '@shared/quant'
 import { L } from '@shared/i18n'
 
@@ -233,6 +233,8 @@ export async function parseGgufHeader(src: ByteSource, opts: ParseOptions = {}):
     if (parseTensors && !truncated) {
       for (let i = 0; i < tensorCount; i++) {
         const name = await cur.string()
+        const marker = flux3Marker(name)
+        if (marker) prefixes.add(marker)
         if (prefixes.size < 256) prefixes.add(name.split('.').slice(0, 3).join('.'))
         const blk = /^blk\.(\d+)\./.exec(name)
         if (blk) blocks.add(Number(blk[1]))

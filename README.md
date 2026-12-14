@@ -10,7 +10,7 @@ No command line or Python knowledge needed. When you search for a model, HF Runn
 
 - 💬 **Chat** — talk to text-generation models such as Qwen, Gemma and Llama
 - 🖼️ **Ask about images** — paste an image into a vision-language model and ask about it
-- 🎨 **Image generation** — create images with Stable Diffusion / SDXL / FLUX.1 / Qwen-Image (prompts written in other languages can be translated into English automatically)
+- 🎨 **Image generation** — create images with Stable Diffusion / SDXL / FLUX.1 / FLUX.3 Image Klein / Qwen-Image (prompts written in other languages can be translated into English automatically)
 
 > The UI is available in English and Japanese (chosen automatically from the OS language; change it in Settings → Language). HF Runner is an unofficial, independently developed app and is not affiliated with Hugging Face.
 
@@ -130,6 +130,12 @@ Install stable-diffusion.cpp, then search with "Image generation" checked (e.g. 
 - Generated images are saved with their parameters; "Use these settings" reuses them
 - **Prompts in other languages work too** — turn on "Translate prompts into English" to download a multilingual model (requires llama.cpp) that translates prompts in Japanese, Chinese, Korean, French and other languages into English each time you generate. Choose the translation model next to the checkbox: **Qwen3-4B-Instruct-2507** (recommended, about 2.3 GB, accurate in many languages) or **Qwen3-1.7B** (lightweight, about 1.0 GB, faster and uses less memory, but makes mistakes in German, Spanish, etc.). Text written only with English letters (e.g. French without accents) is treated as English and not translated automatically; use "Preview translation" to translate and replace it
 
+**FLUX.3 Image Klein and Klein Base** require a recent stable-diffusion.cpp with [FLUX.3 support](https://github.com/leejet/stable-diffusion.cpp/blob/master/docs/models/flux3.md). Search for `flux-3-image-klein` or `flux-3-image-klein-base`. Choose a GGUF from leejet or the original Black Forest Labs `model.safetensors`. Keep the repository folder name for generic filenames so Base is recognized. Download the FLUX.2 VAE and Qwen3-VL 4B encoder with the model. No separate vision projector is needed.
+
+- Start at 1024 × 1024 with Euler and the discrete scheduler. Klein defaults to 16 steps and CFG 1, Base to 20 steps and CFG 3.5. Flow shift defaults to 6.93. Use multiples of 16 pixels.
+- For text-to-image generation, leave references empty. To edit or combine images, choose **Add images**, attach up to ten PNG, JPEG or WebP files and reorder them with the arrows. Try “Keep the subject from image 1 and use the background from image 2.” Image CFG controls reference guidance. Higher values can cost extra inference time.
+- The app limits the longest input edge to 1536 pixels. Choose **Add as reference** on a gallery result to edit it again. References stay in memory and are cleared on model reload. Reattach them when reusing saved settings.
+
 For Qwen-Image Edit and Qwen-Image 2.1 (including Turbo), select **Add image input** in the Library after installing the required components, then reload the model. In **Image Generation**, choose one reference image and describe the edit. PE-I2I uses its own encoder. PE-T2I is text-only. The input image is not saved with the generation settings.
 
 ### 5. Use it from other PCs and apps (server mode)
@@ -158,7 +164,7 @@ print(client.chat.completions.create(model="local", messages=[{"role": "user", "
 | Text generation | GGUF | llama.cpp |
 | Text generation | safetensors (with `config.json`) | Python / Transformers |
 | Image input (vision-language models) | GGUF + mmproj / safetensors | llama.cpp / Transformers |
-| Image generation | Stable Diffusion 1.x / 2.x / SDXL (single-file), FLUX.1, SD3.5, Qwen-Image / Qwen-Image 2.1 (GGUF / safetensors) | stable-diffusion.cpp |
+| Image generation | Stable Diffusion 1.x / 2.x / SDXL (single-file), FLUX.1, FLUX.3 Image Klein / Klein Base, SD3.5, Qwen-Image / Qwen-Image 2.1 (GGUF / safetensors) | stable-diffusion.cpp |
 
 `.gguf` files you already have also appear in the Library when you put them in the models folder.
 

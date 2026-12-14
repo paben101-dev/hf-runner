@@ -312,3 +312,8 @@ pre.code { background: #0b0e12; border: 1px solid var(--border); border-radius: 
 .tool-activity { margin: 8px 0; padding: 8px 12px; border: 1px solid var(--border); border-radius: 6px; }
 .tool-activity summary { cursor: pointer; color: var(--accent); }
 .tool-activity .pre { margin-top: 8px; max-height: 240px; overflow: auto; white-space: pre-wrap; overflow-wrap: anywhere; }
+
+.flux-references { display: grid; grid-template-columns: repeat(auto-fill, minmax(118px, 1fr)); gap: 10px; }
+.flux-references img { width: 100%; height: 108px; object-fit: contain; border-radius: 6px; background: #80808018; }
+.flux-references .row { justify-content: space-between; }
+.flux-references button { padding: 4px 7px; }

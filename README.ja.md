@@ -10,7 +10,7 @@
 
 - 💬 **チャット** — Qwen、Gemma、Llama など、テキスト生成モデルと会話
 - 🖼️ **画像を見せて質問** — 視覚言語モデルに画像を貼り付けて内容を尋ねる
-- 🎨 **画像生成** — Stable Diffusion / SDXL / FLUX.1 / Qwen-Image で画像を作る(日本語など英語以外のプロンプトの自動英訳つき)
+- 🎨 **画像生成** — Stable Diffusion / SDXL / FLUX.1 / FLUX.3 Image Klein / Qwen-Image で画像を作る(日本語など英語以外のプロンプトの自動英訳つき)
 
 > 画面は日本語と英語に対応しています(OS の言語で自動選択。「設定 → 表示言語」で切り替え可)。HF Runner は個人開発の非公式アプリで、Hugging Face 社とは関係ありません。
 
@@ -132,6 +132,12 @@ stable-diffusion.cpp を入れて、検索で「画像生成」にチェック�
 - FLUX.1 などの部品(VAE・テキストエンコーダー)は、モデルと一緒に自動でダウンロードされます。部品は複数のモデルで共有されます
 - 生成した画像はパラメータ付きで保存され、「この設定を使う」で同じ条件をもう一度使えます
 
+**FLUX.3 Image Klein / Klein Base** には [FLUX.3 対応版](https://github.com/leejet/stable-diffusion.cpp/blob/master/docs/models/flux3.md)の stable-diffusion.cpp が必要です。`flux-3-image-klein` または `flux-3-image-klein-base` を検索し、leejet の GGUF または Black Forest Labs の `model.safetensors` を選びます。汎用ファイル名の場合は Base 版の識別用にリポジトリのフォルダー名を残してください。FLUX.2 VAE と Qwen3-VL 4B を一緒に取得します。別途の視覚エンコーダーは不要です。
+
+- 既定は 1024 × 1024、Euler、discrete、フローシフト 6.93。Klein は 16 ステップ・CFG 1、Base は 20 ステップ・CFG 3.5 です。縦横は 16 の倍数にします。
+- テキストのみなら参照画像は不要です。編集時は「追加」で PNG、JPEG、WebP を最大 10 枚選び、矢印で並べ替えます。例「画像 1 の被写体を残して画像 2 の背景に変更」。画像 CFG を上げると処理時間が増える場合があります。
+- 生成結果を再編集するには「参照画像に追加」を選びます。入力画像は長辺 1536 ピクセルまで縮小し、設定には保存しません。モデル再起動時には再選択してください。
+
 Qwen-Image Edit と Qwen-Image 2.1 (Turbo を含む) は、必要な部品を取得後、ライブラリで「画像入力を追加」を選び、モデルを再起動してください。「画像生成」で入力画像を 1 枚選び、編集内容を入力できます。PE-I2I は専用エンコーダーを使い、PE-T2I はテキスト入力のみです。入力画像は生成設定に保存されません。
 
 ### 5. 他の PC やアプリから使う(サーバーモード)
@@ -160,7 +166,7 @@ print(client.chat.completions.create(model="local", messages=[{"role": "user", "
 | テキスト生成 | GGUF | llama.cpp |
 | テキスト生成 | safetensors(`config.json` あり) | Python / Transformers |
 | 画像入力(視覚言語モデル) | GGUF + mmproj / safetensors | llama.cpp / Transformers |
-| 画像生成 | Stable Diffusion 1.x / 2.x / SDXL(1 ファイル版)、FLUX.1、SD3.5、Qwen-Image / Qwen-Image 2.1(GGUF / safetensors) | stable-diffusion.cpp |
+| 画像生成 | Stable Diffusion 1.x / 2.x / SDXL(1 ファイル版)、FLUX.1、FLUX.3 Image Klein / Klein Base、SD3.5、Qwen-Image / Qwen-Image 2.1(GGUF / safetensors) | stable-diffusion.cpp |
 
 すでに持っている `.gguf` ファイルを、モデルフォルダに置くだけでもライブラリに表示されます。
 

@@ -1,7 +1,7 @@
 import { useEffect, useMemo, useRef, useState } from 'react'
 import type { GeneratedImage, ImageCapabilities, ImageGenParams, LibraryModel } from '@shared/types'
 import { IMAGE_SIZE_PRESETS } from '@shared/engines'
-import { DIFFUSION_FAMILY_LABEL, familyDefaults, supportsReferenceImage } from '@shared/diffusion'
+import { DIFFUSION_FAMILY_LABEL, familyDefaults, FLUX3_FLOW_SHIFT, FLUX3_REFERENCE_LIMIT, isFlux3, supportsReferenceImage } from '@shared/diffusion'
 import { formatBytes } from '@shared/format'
 import { quantLabel } from '@shared/quant'
 import { needsTranslation } from '@shared/text'
@@ -82,29 +82,49 @@ export function ImagePage() {
   const diffusionModels = useMemo(() => app.library.filter((m) => m.format === 'diffusion'), [app.library])
   // 起動中のモデルのテキストエンコーダーが CLIP (SD1.x / SD2.x / SDXL) なら英語プロンプト向け
   const running = useMemo(() => app.library.find((m) => m.id === s.modelId), [app.library, s.modelId])
-  const family = running?.header?.diffusion?.family ?? 'unet'
+  const family = s.diffusionFamily ?? running?.header?.diffusion?.family ?? 'unet'
   const showInput = ready && supportsReferenceImage(family)
-  const [reference, setReference] = useState<string>()
+  const flux3 = isFlux3(family)
+  const [references, setReferences] = useState<string[]>([])
   const [reading, setReading] = useState(false)
   const picker = useRef<HTMLInputElement>(null)
   const readId = useRef(0)
   useEffect(() => {
     readId.current++
-    setReference(undefined)
+    setReferences([])
     setReading(false)
   }, [s.modelId, s.startedAt, ready])
 
-  const readImage = async (file: File) => {
+  const readImages = async (files: (File | GeneratedImage)[]) => {
+    if (!files.length) return
+    if (flux3 && files.length + references.length > FLUX3_REFERENCE_LIMIT) {
+      app.toast(L('入力画像は最大10枚です', 'Choose up to 10 reference images in total'), 'error')
+      return
+    }
     const id = ++readId.current
     setReading(true)
     try {
-      const url = await fileToDataUrl(file)
-      if (id === readId.current) setReference(url)
+      // Decode in order to avoid keeping ten full-resolution bitmaps in memory.
+      const urls: string[] = []
+      for (const file of files) {
+        const source = file instanceof File ? file : new File([new Uint8Array(await api.image.readReference(file.name))], file.name, { type: 'image/png' })
+        urls.push(await fileToDataUrl(source))
+        if (id !== readId.current) return
+      }
+      setReferences((prev) => flux3 ? [...prev, ...urls] : urls)
     } catch (e) {
       if (id === readId.current) app.toast(L('画像を読み込めません', 'Could not load image') + ' — ' + errMsg(e), 'error')
     } finally {
       if (id === readId.current) setReading(false)
     }
+  }
+  const moveReference = (index: number, delta: number) => {
+    setReferences((prev) => {
+      const next = [...prev]
+      const [item] = next.splice(index, 1)
+      next.splice(index + delta, 0, item)
+      return next
+    })
   }
   const clipOnly = ready && ['unet', 'sd1', 'sd2', 'sdxl'].includes(family)
   // 系統が変わったら、その系統の推奨値 (FLUX schnell は 4 ステップ / CFG 1 など) をパラメータに入れる
@@ -114,7 +134,13 @@ export function ImagePage() {
     const key = `${family}:${running.mainFile}`
     if (lastFamily.current === key) return
     lastFamily.current = key
-    setParams((p) => ({ ...p, ...familyDefaults(family, running.mainFile) }))
+    setParams((p) => ({
+      ...p,
+      ...familyDefaults(family, running.mainFile),
+      flowShift: undefined,
+      imageCfg: undefined,
+      sampler: isFlux3(family) ? 'euler' : p.sampler,
+    }))
   }, [ready, running, family])
 
   // プロンプト翻訳 (英語以外の言語 → 英語)。有効なら、英語以外の文字を含むプロンプトを生成時に自動で英訳し、送った内容を欄の下に表示する
@@ -170,7 +196,7 @@ export function ImagePage() {
           setTranslating(false)
         }
       }
-      await api.image.generate(used, showInput ? reference : undefined)
+      await api.image.generate(used, showInput && references.length ? references : undefined)
     } catch (e) {
       app.toast(errMsg(e), 'error')
     }
@@ -201,6 +227,7 @@ export function ImagePage() {
     setParams(img.params)
   }
 
+  const inputsBusy = generating || translating || reading
   const preset = IMAGE_SIZE_PRESETS.find((p) => p.width === params.width && p.height === params.height)
   const set = (patch: Partial<ImageGenParams>) => {
     // プロンプトを書き換えたら、前の英訳表示は実際に送られる内容と食い違うので消す
@@ -235,8 +262,8 @@ export function ImagePage() {
           <div className="stack">
             <div className="muted">
               {L(
-                '画像生成モデル(Stable Diffusion 1.x / SDXL、FLUX.1、Qwen-Image など)を起動すると、ここで画像を生成できます。',
-                'Launch an image generation model (Stable Diffusion 1.x / SDXL, FLUX.1, Qwen-Image, …) to generate images here.',
+                '画像生成モデル(Stable Diffusion 1.x / SDXL、FLUX.1、FLUX.3 Image Klein、Qwen-Image など)を起動すると、ここで画像を生成できます。',
+                'Launch an image generation model (Stable Diffusion 1.x / SDXL, FLUX.1, FLUX.3 Image Klein, Qwen-Image, …) to generate images here.',
               )}
               {!app.sd?.installed && (
                 <>
@@ -309,33 +336,51 @@ export function ImagePage() {
               {showInput && (
                 <div className="stack">
                   <div className="row gap">
-                    <span>{L('入力画像 (任意)', 'Input image (optional)')}</span>
+                    <span>{flux3 ? L(`参照画像 ${references.length}/10`, `References ${references.length}/10`) : L('入力画像 (任意)', 'Input image (optional)')}</span>
                     <input
                       hidden
+                      multiple={flux3}
                       ref={picker}
                       type="file"
                       accept="image/png,image/jpeg,image/webp"
                       onChange={(e) => {
-                        const file = e.currentTarget.files?.[0]
+                        const files = Array.from(e.currentTarget.files ?? [])
                         e.currentTarget.value = ''
-                        if (file) void readImage(file)
+                        void readImages(files)
                       }}
                     />
-                    <button type="button" className="ghost small" disabled={!s.referenceImageReady || generating || translating || reading} onClick={() => picker.current?.click()}>
-                      {reference ? L('変更', 'Replace') : L('画像を選択', 'Choose image')}
+                    <button type="button" className="ghost small" disabled={!s.referenceImageReady || inputsBusy || references.length >= FLUX3_REFERENCE_LIMIT} onClick={() => picker.current?.click()}>
+                      {reading ? L('読込中…', 'Loading…') : flux3 ? L('追加', 'Add images') : references.length ? L('変更', 'Replace') : L('画像を選択', 'Choose image')}
                     </button>
-                    {reference && (
-                      <button type="button" className="ghost small" disabled={generating || translating || reading} onClick={() => setReference(undefined)}>
-                        {L('削除', 'Remove')}
+                    {references.length > 0 && (
+                      <button type="button" className="ghost small" disabled={inputsBusy} onClick={() => setReferences([])}>
+                        {flux3 ? L('すべて削除', 'Clear all') : L('削除', 'Remove')}
                       </button>
                     )}
                   </div>
-                  {!s.referenceImageReady && (
+                  {!flux3 && !s.referenceImageReady && (
                     <span className="small muted">
                       {L('ライブラリで「画像入力を追加」を選び、モデルを再起動してください。', 'Select “Add image input” in the Library, then reload the model.')}
                     </span>
                   )}
-                  {reference && <img src={reference} alt={L('入力画像', 'Input image')} style={{ maxWidth: '100%', maxHeight: 160, objectFit: 'contain' }} />}
+                  {flux3 && <span className="small muted">
+                    {L('編集する画像を追加し、プロンプトで画像番号と変更内容を指定します。', 'Add images to edit. Refer to them by number in your prompt, e.g. “Give image 1 the colors of image 2.”')}
+                  </span>}
+                  {flux3 ? (
+                    <div className="flux-references">
+                      {references.map((url, i) => (
+                        <div key={i}>
+                          <img src={url} alt={L(`画像 ${i + 1}`, `Image ${i + 1}`)} />
+                          <div className="row">
+                            <b>{i + 1}</b>
+                            <button type="button" className="ghost small" disabled={inputsBusy || i === 0} onClick={() => moveReference(i, -1)} aria-label={L('前へ', 'Move earlier')}>←</button>
+                            <button type="button" className="ghost small" disabled={inputsBusy || i === references.length - 1} onClick={() => moveReference(i, 1)} aria-label={L('後へ', 'Move later')}>→</button>
+                            <button type="button" className="ghost small" disabled={inputsBusy} onClick={() => setReferences(references.filter((_, j) => j !== i))} aria-label={L('削除', 'Remove')}>×</button>
+                          </div>
+                        </div>
+                      ))}
+                    </div>
+                  ) : references[0] && <img src={references[0]} alt={L('入力画像', 'Input image')} style={{ maxWidth: '100%', maxHeight: 160, objectFit: 'contain' }} />}
                 </div>
               )}
               {clipOnly && !translateOn && nonEnglish && (
@@ -453,13 +498,27 @@ export function ImagePage() {
                 </label>
                 <label className="inline">
                   {L('幅', 'Width')}
-                  <input type="number" min={64} max={caps?.maxWidth ?? 2048} step={8} value={params.width} onChange={(e) => set({ width: Number(e.target.value) || 512 })} disabled={generating} className="narrow" />
+                  <input type="number" min={64} max={caps?.maxWidth ?? 2048} step={flux3 ? 16 : 8} value={params.width} onChange={(e) => set({ width: Number(e.target.value) || 512 })} disabled={generating} className="narrow" />
                 </label>
                 <label className="inline">
                   {L('高さ', 'Height')}
-                  <input type="number" min={64} max={caps?.maxHeight ?? 2048} step={8} value={params.height} onChange={(e) => set({ height: Number(e.target.value) || 512 })} disabled={generating} className="narrow" />
+                  <input type="number" min={64} max={caps?.maxHeight ?? 2048} step={flux3 ? 16 : 8} value={params.height} onChange={(e) => set({ height: Number(e.target.value) || 512 })} disabled={generating} className="narrow" />
                 </label>
               </div>
+              {flux3 && (
+                <div className="row gap">
+                  <label className="inline">
+                    {L('フローシフト', 'Flow shift')}
+                    <input type="number" className="narrow" min={0} max={1000} step="any" placeholder={String(FLUX3_FLOW_SHIFT)} disabled={generating}
+                      value={params.flowShift ?? ''} onChange={(e) => set({ flowShift: e.target.value === '' ? undefined : Number(e.target.value) })} />
+                  </label>
+                  {references.length > 0 && <label className="inline">
+                    {L('画像 CFG', 'Image CFG')}
+                    <input type="number" className="narrow" min={0} max={30} step="any" placeholder="1" disabled={generating}
+                      value={params.imageCfg ?? ''} onChange={(e) => set({ imageCfg: e.target.value === '' ? undefined : Number(e.target.value) })} />
+                  </label>}
+                </div>
+              )}
               <div className="row gap">
                 <label className="inline">
                   {L('ステップ', 'Steps')}
@@ -530,9 +589,16 @@ export function ImagePage() {
                       `${selected.params.steps} steps · CFG ${selected.params.cfgScale} · Seed ${selected.params.seed}`,
                     )}
                     {selected.params.sampler && ` · ${selected.params.sampler}`}
+                    {selected.params.flowShift != null && ` · Flow shift ${selected.params.flowShift}`}
+                    {selected.params.imageCfg != null && ` · Image CFG ${selected.params.imageCfg}`}
                     {selected.elapsedMs !== undefined && L(` · ${(selected.elapsedMs / 1000).toFixed(1)} 秒`, ` · ${(selected.elapsedMs / 1000).toFixed(1)} s`)}
                     {selected.modelName && ` · ${selected.modelName}`}
                   </div>
+                  {flux3 && (
+                    <button className="ghost small" disabled={inputsBusy || references.length >= FLUX3_REFERENCE_LIMIT} onClick={() => readImages([selected])}>
+                      {L('参照画像に追加', 'Add as reference')}
+                    </button>
+                  )}
                   <div className="row gap">
                     <button className="ghost small" onClick={() => useParams(selected)} disabled={generating}>
                       {L('この設定を使う', 'Use these settings')}

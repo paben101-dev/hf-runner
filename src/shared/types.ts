@@ -401,6 +401,8 @@ export interface ImageGenParams {
   /** -1 = ランダム (実際に使った値は結果に記録される) */
   seed: number
   sampler?: string
+  flowShift?: number
+  imageCfg?: number
 }
 
 /** 生成済み画像 (images/ に PNG と同名の .json で保存) */
@@ -525,6 +527,7 @@ export interface ServerStatus {
   /** 画像入力を受け付けるか(起動後にサーバーの /props で確定) */
   vision?: boolean
   referenceImageReady?: boolean
+  diffusionFamily?: string
   logTail: string[]
 }
 
@@ -653,10 +656,11 @@ export interface Api {
   /** 画像生成 (起動中のモデルが画像生成モデルのときに使える) */
   image: {
     capabilities(): Promise<ImageCapabilities | null>
-    generate(params: ImageGenParams, referenceImage?: string): Promise<ImageGenStatus>
+    generate(params: ImageGenParams, referenceImage?: string | string[]): Promise<ImageGenStatus>
     cancel(): Promise<void>
     status(): Promise<ImageGenStatus>
     list(): Promise<GeneratedImage[]>
+    readReference(name: string): Promise<Uint8Array>
     remove(file: string): Promise<void>
     openFolder(): Promise<void>
     onStatus(cb: (s: ImageGenStatus) => void): Unsubscribe
