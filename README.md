@@ -2,6 +2,8 @@
 
 English | [日本語](README.ja.md)
 
+> **Fork contributors** — Read the [branch workflow](AGENTS.md) before starting work. We keep `main` synced with upstream and test features together on `dev/integrated`.
+
 **Find models on Hugging Face, download them, and run them on your own PC** — a desktop app for Windows.
 
 No command line or Python knowledge needed. When you search for a model, HF Runner shows in color whether it will run with this PC's memory, and one button takes you from download to chat or image generation. Model inference runs locally. Optional web search sends search queries to DuckDuckGo/Bing when enabled.
