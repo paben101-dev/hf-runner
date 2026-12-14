@@ -1,7 +1,7 @@
 import fs from 'node:fs'
 import path from 'node:path'
 import type { ComponentStatus, ModelEntry, RepoFilesResult, Settings } from '@shared/types'
-import { COMPONENT_CATALOG, COMPONENT_ROLE_LABEL, componentLicense, type ComponentRole, type ComponentSource } from '@shared/diffusion'
+import { COMPONENT_CATALOG, COMPONENT_ROLE_LABEL, componentLicense, missingComponents, type ComponentRole, type ComponentSource } from '@shared/diffusion'
 import { componentKey, downloadJobId } from '@shared/jobs'
 import { L } from '@shared/i18n'
 import { repoDir, type DownloadManager } from './downloads'
@@ -43,13 +43,13 @@ export class ComponentManager {
   /** 揃っていれば role → 絶対パス。1 つでも欠けていれば null */
   resolve(family: string): Partial<Record<ComponentRole, string>> | null {
     const st = this.status(family)
-    if (st.some((s) => !s.present)) return null
-    return Object.fromEntries(st.map((s) => [s.role, s.file!])) as Partial<Record<ComponentRole, string>>
+    if (st.some((s) => !s.present && s.role !== 'llm_vision')) return null
+    return Object.fromEntries(st.filter((s) => s.present).map((s) => [s.role, s.file!])) as Partial<Record<ComponentRole, string>>
   }
 
   /** 欠けている部品を既定の候補でダウンロードキューに入れる。開始したジョブの ID を返す */
-  async download(family: string): Promise<string[]> {
-    const missing = this.status(family).filter((s) => !s.present)
+  async download(family: string, includeVision = false): Promise<string[]> {
+    const missing = missingComponents(this.status(family), includeVision)
     // 同じリポジトリの部品はファイル一覧を 1 回で済ませ、リポジトリごとに並列で取る
     const listings = new Map<string, Promise<RepoFilesResult>>()
     const listing = (repo: string) => listings.get(repo) ?? listings.set(repo, this.deps.hf.listFiles(repo)).get(repo)!

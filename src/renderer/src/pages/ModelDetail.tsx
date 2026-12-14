@@ -136,7 +136,7 @@ export function ModelDetail({ repoId, onOpenRepo }: { repoId: string; onOpenRepo
     for (const e of diffusionEntries) {
       // 部品分割型は部品 (テキストエンコーダー / VAE) の分も加算する
       const d = diffChecks?.get(e.key)
-      const parts = d && !d.singleFile ? (COMPONENT_CATALOG[d.family] ?? []).reduce((a, s) => a + s.options[0].sizeBytes, 0) : 0
+      const parts = d && !d.singleFile ? (COMPONENT_CATALOG[d.family] ?? []).filter((s) => s.role !== 'llm_vision').reduce((a, s) => a + s.options[0].sizeBytes, 0) : 0
       m.set(e.key, judgeFit(estimateMemory({ format: 'diffusion', totalSize: e.totalSize + parts, contextSize: 0 }), app.sys, app.fitGpus('diffusion')))
     }
     return m
@@ -470,7 +470,7 @@ function DiffusionRow({ repoId, entry, fit, info, diff }: { repoId: string; entr
   const { app, job, owned, busy, launch } = useEntryState(repoId, entry)
   const [withParts, setWithParts] = useState(true)
   const multiPart = !!diff && !diff.singleFile
-  const catalog = multiPart && hasComponentCatalog(diff.family) ? COMPONENT_CATALOG[diff.family] : null
+  const catalog = multiPart && hasComponentCatalog(diff.family) ? COMPONENT_CATALOG[diff.family].filter((s) => s.role !== 'llm_vision') : null
   const partsBytes = catalog ? catalog.reduce((a, s) => a + s.options[0].sizeBytes, 0) : 0
   const unsupported = diff?.unsupported ?? owned?.header?.diffusion?.unsupported
   // ダウンロード済みでも部品が揃うまでは起動させない (部品はモデル本体の後にダウンロードされる)。

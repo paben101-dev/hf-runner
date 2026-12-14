@@ -62,7 +62,7 @@ describe('component catalog', () => {
       }
     }
     expect(COMPONENT_CATALOG.flux.map((s) => s.role)).toEqual(['vae', 'clip_l', 't5xxl'])
-    expect(COMPONENT_CATALOG['qwen_image_2.1'].map((s) => s.role)).toEqual(['vae', 'llm'])
+    expect(COMPONENT_CATALOG['qwen_image_2.1'].map((s) => s.role)).toEqual(['vae', 'llm', 'llm_vision'])
     // T5-XXL の既定は GGUF (fp8 safetensors は sd.cpp の CPU 計算で落ちる)
     expect(COMPONENT_CATALOG.flux[2].options[0].path).toMatch(/\.gguf$/)
   })
