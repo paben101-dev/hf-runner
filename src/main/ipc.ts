@@ -267,7 +267,7 @@ export function registerIpc(ctx: IpcContext): void {
 
   // 画像生成
   ipcMain.handle('image:capabilities', () => images.capabilities())
-  ipcMain.handle('image:generate', (_e, params: ImageGenParams) => images.generate(params))
+  ipcMain.handle('image:generate', (_e, params: ImageGenParams, referenceImage?: string) => images.generate(params, referenceImage))
   ipcMain.handle('image:cancel', () => images.cancel())
   ipcMain.handle('image:status', () => images.getStatus())
   ipcMain.handle('image:list', () => images.list())
@@ -277,7 +277,7 @@ export function registerIpc(ctx: IpcContext): void {
 
   // 画像生成モデルの部品
   ipcMain.handle('components:status', (_e, family: string) => components.status(family))
-  ipcMain.handle('components:download', (_e, family: string) => components.download(family))
+  ipcMain.handle('components:download', (_e, family: string, includeVision?: boolean) => components.download(family, includeVision))
 
   // プロンプト翻訳
   ipcMain.handle('translate:status', () => translation.getStatus())

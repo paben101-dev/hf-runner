@@ -1,5 +1,6 @@
 import { DEFAULT_TOOL_PREFERENCES, type ToolMessage, type ToolActivity } from '@shared/tools'
 import { toToolContext, toolActivities } from '@shared/tool-history'
+import { fileToDataUrl } from '../imageInput'
 import { useEffect, useRef, useState, type DragEvent, type ClipboardEvent } from 'react'
 import { formatCount } from '@shared/format'
 import { getLang, L } from '@shared/i18n'
@@ -19,21 +20,7 @@ interface StreamChunk {
   timings?: { predicted_per_second?: number; predicted_n?: number; prompt_per_second?: number }
 }
 
-/** 添付画像の長辺の上限。画像トークン数と送信サイズを抑える */
-const MAX_EDGE = 1536
 const MAX_IMAGES = 8
-
-/** 画像ファイルを縮小して data URL にする。PNG は透過を保つため PNG のまま、それ以外は JPEG */
-async function fileToDataUrl(file: File): Promise<string> {
-  const bitmap = await createImageBitmap(file)
-  const scale = Math.min(1, MAX_EDGE / Math.max(bitmap.width, bitmap.height))
-  const canvas = document.createElement('canvas')
-  canvas.width = Math.max(1, Math.round(bitmap.width * scale))
-  canvas.height = Math.max(1, Math.round(bitmap.height * scale))
-  canvas.getContext('2d')!.drawImage(bitmap, 0, 0, canvas.width, canvas.height)
-  bitmap.close()
-  return file.type === 'image/png' ? canvas.toDataURL('image/png') : canvas.toDataURL('image/jpeg', 0.9)
-}
 
 /** OpenAI 互換 API に送る content。画像があれば text + image_url のパーツ配列にする */
 function toApiContent(m: Message): string | Array<Record<string, unknown>> {

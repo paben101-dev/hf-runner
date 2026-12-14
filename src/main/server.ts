@@ -148,6 +148,7 @@ export class ServerManager extends EventEmitter {
       precision: spec.precision,
       buildInfo: spec.buildInfo,
       vision: model.vision,
+      referenceImageReady: spec.engine === 'sdcpp' && (args.includes('--llm_vision') || model.header?.diffusion?.family === 'qwen_image_2.1_pe_i2i'),
       logTail: [],
     })
 
@@ -282,7 +283,7 @@ export class ServerManager extends EventEmitter {
       if (!parts) {
         const missing = this.deps.components
           .status(d.family)
-          .filter((s) => !s.present)
+          .filter((s) => !s.present && s.role !== 'llm_vision')
           .map((s) => COMPONENT_ROLE_LABEL[s.role])
         throw new Error(
           L(

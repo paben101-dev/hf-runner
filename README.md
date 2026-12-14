@@ -130,6 +130,8 @@ Install stable-diffusion.cpp, then search with "Image generation" checked (e.g. 
 - Generated images are saved with their parameters; "Use these settings" reuses them
 - **Prompts in other languages work too** — turn on "Translate prompts into English" to download a multilingual model (requires llama.cpp) that translates prompts in Japanese, Chinese, Korean, French and other languages into English each time you generate. Choose the translation model next to the checkbox: **Qwen3-4B-Instruct-2507** (recommended, about 2.3 GB, accurate in many languages) or **Qwen3-1.7B** (lightweight, about 1.0 GB, faster and uses less memory, but makes mistakes in German, Spanish, etc.). Text written only with English letters (e.g. French without accents) is treated as English and not translated automatically; use "Preview translation" to translate and replace it
 
+For Qwen-Image Edit and Qwen-Image 2.1 (including Turbo), select **Add image input** in the Library after installing the required components, then reload the model. In **Image Generation**, choose one reference image and describe the edit. PE-I2I uses its own encoder. PE-T2I is text-only. The input image is not saved with the generation settings.
+
 ### 5. Use it from other PCs and apps (server mode)
 
 In "Settings → Server mode", turn on server mode to see:
@@ -165,7 +167,7 @@ print(client.chat.completions.create(model="local", messages=[{"role": "user", "
 - **Draft models** for speculative decoding (`-draft-` files that contain only part of a model)
 - **Custom quantizations** not in official llama.cpp (e.g. PrismML Ternary Bonsai `PTQ1_0` / `PQ2_0`)
 - Image-generation models in formats stable-diffusion.cpp can't read (Apple MLX, NVFP4, …)
-- Diffusers-format image-generation models (`model_index.json` + subfolders), LoRA, image editing (img2img)
+- Diffusers-format image-generation models (`model_index.json` + subfolders), LoRA, general img2img editing
 - Audio, video, and repositories with only `pytorch_model.bin`
 
 These show the reason in search results and the Library, and cannot be downloaded or launched.

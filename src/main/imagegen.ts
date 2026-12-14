@@ -74,9 +74,12 @@ export class ImageGenManager extends EventEmitter {
     }
   }
 
-  async generate(params: ImageGenParams): Promise<ImageGenStatus> {
+  async generate(params: ImageGenParams, referenceImage?: string): Promise<ImageGenStatus> {
     if (this.status.state === 'generating') throw new Error(L('別の画像を生成中です', 'Another image is being generated'))
     const { port, modelName } = this.base()
+    if (referenceImage && !this.deps.server.getStatus().referenceImageReady) {
+      throw new Error(L('画像入力に対応したモデルを起動してください', 'Load a model with image input enabled'))
+    }
     // ランダムシードは自分で決めて記録する (同じ画像を再現できるように)
     const seed = params.seed >= 0 ? Math.floor(params.seed) : Math.floor(Math.random() * 2 ** 31)
     const used: ImageGenParams = { ...params, seed, width: snap8(params.width), height: snap8(params.height) }
@@ -85,6 +88,7 @@ export class ImageGenManager extends EventEmitter {
     this.setStatus({ state: 'generating', steps: used.steps, startedAt, elapsedMs: 0 })
     const body = {
       prompt: used.prompt,
+      ...(referenceImage ? { ref_images: [referenceImage] } : {}),
       negative_prompt: used.negativePrompt,
       width: used.width,
       height: used.height,

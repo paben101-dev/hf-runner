@@ -1,6 +1,6 @@
 import { useMemo, useState } from 'react'
 import type { DownloadJob, LibraryModel, Precision } from '@shared/types'
-import { COMPONENT_ROLE_LABEL, DIFFUSION_FAMILY_LABEL } from '@shared/diffusion'
+import { COMPONENT_ROLE_LABEL, DIFFUSION_FAMILY_LABEL, missingComponents } from '@shared/diffusion'
 import { ENGINE_LABEL, FORMAT_LABEL, PRECISIONS, engineForFormat } from '@shared/engines'
 import { quantLabel, splitSuffix, standaloneBlock } from '@shared/quant'
 import { getLang, L } from '@shared/i18n'
@@ -174,7 +174,7 @@ export function launchBlock(m: LibraryModel, downloads: DownloadJob[]): { label:
       label: L('⇣ 部品を取得中…', '⇣ Getting components…'),
       reason: L('必要な部品 (テキストエンコーダー / VAE) をダウンロードしています。揃うと起動できます', 'Downloading the required components (text encoder / VAE). You can launch once they are all in place'),
     }
-  if (comps.some((c) => !c.present)) return {
+  if (comps.some((c) => !c.present && c.role !== 'llm_vision')) return {
       label: L('部品が未取得', 'Components missing'),
       reason: L('必要な部品 (テキストエンコーダー / VAE) が揃っていません。「部品を取得」で自動ダウンロードできます', 'Some required components (text encoder / VAE) are missing. Use "Get components" to download them automatically'),
     }
@@ -232,14 +232,14 @@ export function ComponentsLine({ model: m }: { model: LibraryModel }) {
   const app = useApp()
   const [busy, setBusy] = useState(false)
   const comps = m.components ?? []
-  const missing = comps.filter((c) => !c.present)
+  const missing = missingComponents(comps, true)
   const jobs = componentJobs(app.downloads, m)
   const downloading = jobs.length > 0
   const fetchParts = async () => {
     if (!m.header?.diffusion) return
     setBusy(true)
     try {
-      await api.components.download(m.header.diffusion.family)
+      await api.components.download(m.header.diffusion.family, missing[0]?.role === 'llm_vision')
       app.toast(L('部品のダウンロードを開始しました', 'Started downloading the components'))
     } catch (e) {
       app.toast(errMsg(e), 'error')
@@ -259,7 +259,7 @@ export function ComponentsLine({ model: m }: { model: LibraryModel }) {
         ))}
         {missing.length > 0 && !downloading && (
           <button className="small" onClick={fetchParts} disabled={busy}>
-            {L('部品を取得', 'Get components')} ({formatBytes(missing.reduce((a, c) => a + c.sizeBytes, 0))})
+            {missing[0].role === 'llm_vision' ? L('画像入力を追加', 'Add image input') : L('部品を取得', 'Get components')} ({formatBytes(missing.reduce((a, c) => a + c.sizeBytes, 0))})
           </button>
         )}
       </span>
