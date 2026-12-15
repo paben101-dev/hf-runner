@@ -241,16 +241,16 @@ export function selectTransformersFiles(files: HFFile[]): HFFile[] {
 }
 
 /**
- * 画像生成モデルの候補: ルート直下の大きな .safetensors / .gguf を 1 ファイル 1 エントリにする。
+ * 画像生成モデルの候補: ルートまたは diffusion_models 内の大きな .safetensors / .gguf を 1 ファイル 1 エントリにする。
  * 画像生成系のリポジトリ (pipeline が text-to-image など) で使う。実際に 1 ファイルで動くかは中身次第なので、起動時に判定する
  */
 export function buildDiffusionEntries(files: HFFile[], repoId?: string): ModelEntry[] {
   const repoParams = repoId ? parseParamsB(repoId.split('/').pop() ?? '') : null
-  const weights = files.filter(f => /\.(safetensors|gguf)$/i.test(f.path) && f.size >= 100 * 1024 * 1024)
+  const weights = files.filter(f => /\.(safetensors|gguf)$/i.test(f.path) && !/-\d{5}-of-\d{5}\./i.test(f.path) && f.size >= 100 * 1024 * 1024)
   const paths = weights.map(f => f.path)
   return weights
     .filter((f) => !(/flux[-_.]?3[-_ ]image[-_ ]klein/i.test(repoId ?? '') && /^ae\.safetensors$/i.test(f.path)))
-    .filter(f => wanExpert(f.path) ? !!highExpert(f.path, paths) : !f.path.includes('/'))
+    .filter(f => wanExpert(f.path) ? !!highExpert(f.path, paths) : /^(?:(?:split_files\/)?diffusion_models\/)?[^/]+$/i.test(f.path))
     .map((f) => {
       const high = highExpert(f.path, paths)
       const pair = high ? [f, weights.find(w => w.path === high)!] : [f]

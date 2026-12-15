@@ -25,7 +25,7 @@ export function ModelDetail({ repoId, onOpenRepo }: { repoId: string; onOpenRepo
   const [files, setFiles] = useState<RepoFilesResult | null>(null)
   const [header, setHeader] = useState<ModelHeaderInfo | null>(null)
   const [config, setConfig] = useState<HFModelConfig | null>(null)
-  const [variants, setVariants] = useState<HFModelSummary[] | null>(null)
+  const [variants, setVariants] = useState<HFModelSummary[] | null | 'failed'>(null)
   // ルート直下の大きな .safetensors / .gguf が拡散モデルか (ファイルの中身で判定。null = 拡散モデルではない)
   const [diffChecks, setDiffChecks] = useState<Map<string, DiffusionInfo | null> | null>(null)
   const [error, setError] = useState<string | null>(null)
@@ -74,7 +74,12 @@ export function ModelDetail({ repoId, onOpenRepo }: { repoId: string; onOpenRepo
           tasks.push(api.hf.remoteHeader(repoId, smallest.files[0].path).then((h) => alive && setHeader(h)))
         }
         if (f.transformersEntry) tasks.push(api.hf.modelConfig(repoId).then((c) => alive && setConfig(c)))
-        if (f.entries.length === 0) tasks.push(api.hf.quantizedVariants(repoId).then((v) => alive && setVariants(v)))
+        if (f.entries.length === 0 || (isImageGenRepo(i) && !f.diffusionEntries.length)) {
+          tasks.push(api.hf.quantizedVariants(repoId).then(
+            (v) => alive && setVariants(v.filter((model) => model.id !== repoId)),
+            () => alive && setVariants('failed'),
+          ))
+        }
         await Promise.allSettled(tasks)
       } catch (e) {
         if (alive) {
@@ -297,14 +302,27 @@ export function ModelDetail({ repoId, onOpenRepo }: { repoId: string; onOpenRepo
         </>
       )}
 
-      {!hasGguf && !isImageGen && files && !loading && !checking && (
+      {!hasGguf && (!isImageGen || nothingRunnable) && files && !loading && !checking && (
         <div className="notice">
-          {nothingRunnable ? (
+          {isImageGen ? (
+            <>
+              <strong>{L('対応する生成モデルが見つかりません。', 'No compatible generation checkpoint found in this repository.')}</strong>
+              {files.otherFiles.some((f) => f.path === 'model_index.json') && (
+                <p>{L('Diffusers のフォルダ一式は読み込めません。', 'This repository contains a Diffusers pipeline. HF Runner cannot load the folder as a model.')}</p>
+              )}
+              <p>{L(
+                'GGUF または safetensors の単一ファイル版を探してください。下の候補も互換性をご確認ください。',
+                'Look for a standalone GGUF or safetensors checkpoint. Check compatibility before downloading a related version.',
+              )}</p>
+            </>
+          ) : nothingRunnable ? (
             <strong>{L('このリポジトリには実行できる重み(GGUF / safetensors)がありません。', 'This repository has no runnable weights (GGUF / safetensors).')}</strong>
           ) : (
             <strong>{L('軽量な GGUF 版(llama.cpp 向け)も探せます', 'You can also look for a lightweight GGUF version (for llama.cpp)')}</strong>
           )}
-          {variants === null ? (
+          {variants === 'failed' ? (
+            <div className="muted small">{L('GGUF 版を検索できませんでした。', 'Could not check for GGUF versions. Try searching manually.')}</div>
+          ) : variants === null ? (
             <div className="muted small">{L('GGUF 版を探しています…', 'Looking for GGUF versions…')}</div>
           ) : variants.length === 0 ? (
             <div className="muted small">
