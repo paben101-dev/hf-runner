@@ -3,6 +3,34 @@ import { L } from './i18n'
 
 export const WAN = 'wan22_ti2v_5b'
 export const WAN_REPO = 'QuantStack/Wan2.2-TI2V-5B-GGUF'
+export const A14B = 'wan22_t2v_a14b'
+export const A14B_REPO = 'QuantStack/Wan2.2-T2V-A14B-GGUF'
+export const isVideoFamily = (family?: string) => family === WAN || family === A14B
+export const A14B_DEFAULTS = { cfg: 3, shift: 12, boundary: 0.875, highSteps: -1 }
+
+// Match the entire relative path except the expert marker, keeping variants,
+// quantizations and file formats separate even in mixed repositories.
+export function wanExpert(file: string) {
+  const path = file.replace(/\\/g, '/').toLowerCase()
+  const base = path.split('/').pop()!
+  const name = base.replace(/[-_. ]/g, '')
+  if (!/^wan22(t2va14b|a14bt2v|t2v(high|low)noise14b|t2v14b)/.test(name) || !/\.(gguf|safetensors)$/.test(base) ||
+      /vace|lora|lightning|distill|control|i2v/.test(name)) return
+  const stage = /(?:^|[-_. ])(low|high)[-_. ]?noise(?=[-_. ])/.exec(base)?.[1]
+  if (!stage) return
+  return { stage, key: path.replace(/(?:low|high)[-_. ]?noise/g, 'expert') }
+}
+
+export function highExpert(low: string, files: string[]) {
+  const primary = wanExpert(low)
+  if (primary?.stage !== 'low') return
+  const matches = files.filter(file => {
+    const other = wanExpert(file)
+    return other?.stage === 'high' && other.key === primary.key
+  })
+  return matches.length === 1 ? matches[0] : undefined
+}
+
 export const VIDEO_PRESETS = [
   { width: 512, height: 288, frames: 17, steps: 10 },
   { width: 832, height: 480, frames: 33, steps: 20 },
@@ -23,6 +51,10 @@ export interface VideoParams {
   shift: number
   format: VideoFormat
   loras: ImageLora[]
+  highLoras?: ImageLora[]
+  boundary?: number
+  highSteps?: number
+  family?: string
 }
 export interface VideoRequest extends VideoParams {
   start?: string
@@ -39,8 +71,15 @@ export interface VideoProgress {
   total?: number
 }
 
-export function validateVideo(p: VideoRequest) {
+export function validateVideo(p: VideoRequest, dual = false) {
   const int = (v: number, min: number, max: number) => Number.isInteger(v) && v >= min && v <= max
+  if (dual) {
+    if (p.start || p.end) throw new Error(L('A14B T2V はテキスト専用です', 'A14B T2V accepts text only.'))
+    const { highSteps, boundary } = p
+    if (highSteps === undefined || (highSteps !== -1 && !int(highSteps, 1, p.steps - 1)) ||
+        typeof boundary !== 'number' || !(boundary > 0 && boundary < 1))
+      throw new Error(L('ノイズ設定を確認してください', 'Choose a boundary between 0 and 1 and leave at least one step for each expert.'))
+  }
   if (!p.prompt.trim() || !VIDEO_FORMATS.includes(p.format) ||
       !int(p.width, 64, 1280) || !int(p.height, 64, 1280) || p.width % 32 || p.height % 32 ||
       !int(p.frames, 5, 81) || (p.frames - 1) % 4 || !int(p.steps, 1, 100) ||

@@ -1,16 +1,26 @@
-# Video generation with Wan 2.2 TI2V 5B
+# Video generation with Wan 2.2
 
-The Video generation tab uses one checkpoint for text and image inputs. The same model handles the entire sampling process. Keep the original checkpoint filename so HF Runner can distinguish it from the other Wan variants.
+Choose **T2V A14B** for text prompts or **TI2V 5B** for a lighter workflow with optional reference frames. Keep the original checkpoint filename so HF Runner can distinguish it from the other Wan variants.
 
-## First clip
+## T2V A14B setup
+
+1. Install a current stable-diffusion.cpp build in Settings. Use CUDA on NVIDIA hardware.
+2. Open **Video generation → Wan 2.2 T2V A14B**. Choose a matched pair in [QuantStack](https://huggingface.co/QuantStack/Wan2.2-T2V-A14B-GGUF). The download size includes both experts. For local files, keep the two original filenames together in one folder. For example, pair `Wan2.2-T2V-A14B-LowNoise-Q5_K_M.gguf` with `Wan2.2-T2V-A14B-HighNoise-Q5_K_M.gguf`.
+3. Include **UMT5-XXL** and [**Wan 2.1 VAE**](https://huggingface.co/Comfy-Org/Wan_2.1_ComfyUI_repackaged/blob/main/split_files/vae/wan_2.1_vae.safetensors). You can reuse the 5B encoder. The two workflows require different VAEs.
+4. On a 16 GB GPU with ample system RAM, try Q5_K_M and **Preview** first. The default launch command enables CPU offload and VAE tiling. Actual memory use varies by backend and clip size. If memory runs out, reduce frames or resolution, then try Q4_K_M.
+5. Enter a prompt and generate a short clip. **Balanced** uses 20 steps. Both experts share Euler sampling, CFG 3 and flow shift 12 by default.
+
+The high-noise expert starts the clip and the low-noise expert finishes it. Automatic mode switches at a noise boundary of 0.875. In manual mode, 8 high-noise steps out of 20 leave 12 low-noise steps. Attach compatible LoRAs to each stage separately and adjust their strengths independently. **Reuse settings** requires the same workflow as the saved clip.
+
+## TI2V 5B first clip
 
 1. Install or update stable-diffusion.cpp in Settings. Choose CUDA for an NVIDIA GPU. The server must advertise the native `vid_gen` API.
-2. Open **Video generation → Find Wan 2.2**. In the [QuantStack repository](https://huggingface.co/QuantStack/Wan2.2-TI2V-5B-GGUF), choose a TI2V 5B Q4_K_M GGUF. Leave component downloads enabled. If you already have the model locally, use **Get components** in the Library.
+2. Open **Video generation → Wan 2.2 TI2V 5B**. In the [QuantStack repository](https://huggingface.co/QuantStack/Wan2.2-TI2V-5B-GGUF), choose a TI2V 5B Q4_K_M GGUF. Leave component downloads enabled. If you already have the model locally, use **Get components** in the Library.
 3. Launch the model. Start with **Preview** and leave both reference frames empty. Try “A small wooden boat rocks gently on a calm lake at sunrise. The camera slowly moves forward.”
 4. Choose **Generate video**. Watch the current stage and step count. Decoding and encoding can take time after the last sampling step.
 5. Review the clip in **Video gallery**. Use **Export** to copy the encoded file or **Open folder** to see the originals and their settings.
 
-## Files and memory
+## TI2V 5B files and memory
 
 | Slot | Default file | Source |
 | --- | --- | --- |
@@ -18,7 +28,7 @@ The Video generation tab uses one checkpoint for text and image inputs. The same
 | Text encoder | umt5-xxl-encoder-Q4_K_M.gguf | [city96](https://huggingface.co/city96/umt5-xxl-encoder-gguf) |
 | VAE | split_files/vae/wan2.2_vae.safetensors | [Comfy-Org](https://huggingface.co/Comfy-Org/Wan_2.2_ComfyUI_Repackaged) |
 
-The library also recognizes the standard `wan2.2_ti2v_5B_fp16.safetensors` checkpoint. FP16 needs more memory. Use the Wan **2.2** VAE and the multilingual UMT5 encoder. The A14B high/low noise pairs, FastWan, VACE, and Wan 2.1 workflows are outside this profile.
+The library also recognizes the standard `wan2.2_ti2v_5B_fp16.safetensors` checkpoint. FP16 needs more memory. Use the Wan **2.2** VAE and the multilingual UMT5 encoder. FastWan, VACE, and Wan 2.1 workflows are outside this profile.
 
 | Preset | Dimensions | Frames | Playback at 16 FPS | Steps |
 | --- | --- | --- | --- | --- |
@@ -28,7 +38,7 @@ The library also recognizes the standard `wan2.2_ti2v_5B_fp16.safetensors` check
 
 The app enables CPU offload, flash attention and VAE tiling. Offload uses system RAM. Peak VRAM depends on the backend and clip size. On a 16 GB card, test Preview first and increase one setting at a time. If memory runs out, reduce frames or resolution and disable LoRAs. Changing FPS alone changes playback speed without reducing the number of frames generated.
 
-## Controls
+## TI2V 5B controls
 
 - **Start frame** conditions the opening image. Add an **end frame** to guide the transition when supported by the runtime. Use PNG, JPEG or WebP files under 12 MB. Removing the start frame clears both.
 - **Frames** follows Wan’s 4n + 1 rule from 5 to 81. **FPS** controls playback. The default sampler is Euler with CFG 5 and flow shift 5. Set a fixed seed to compare variations. A seed of −1 picks and records a random seed.

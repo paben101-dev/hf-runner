@@ -9,6 +9,7 @@ import type { ComponentManager } from './components'
 import type { Sidecar } from './downloads'
 import { fileSource, parseGgufHeader } from './gguf'
 import { readDiffusionCheckpoint, readTransformersModel } from './safetensors'
+import { A14B, highExpert, wanExpert } from '@shared/video'
 import { hasComponentCatalog, isCatalogComponentPath } from '@shared/diffusion'
 import { L } from '@shared/i18n'
 
@@ -190,8 +191,23 @@ export class LibraryManager extends EventEmitter {
       })
     }
 
+    // Files downloaded as a pair already have one sidecar. Group loose
+    // checkpoints too, without pairing across unrelated folders.
+    const experts = models.filter(m => m.header?.diffusion?.family === A14B && m.files.length === 1)
+    const paired = new Set<LibraryModel>()
+    for (const low of experts) {
+      if (wanExpert(low.mainFile)?.stage !== 'low') continue
+      const siblings = experts.filter(m => m.dir === low.dir)
+      const highName = highExpert(low.mainFile, siblings.map(m => m.mainFile))
+      const high = siblings.find(m => m.mainFile === highName)
+      if (!high || paired.has(high)) continue
+      low.files.push(high.mainFile)
+      low.totalSize += high.totalSize
+      low.displayName = `Wan 2.2 T2V A14B · ${low.quant} (low + high)`
+      paired.add(high)
+    }
     const componentCache = new Map<string, ComponentStatus[]>()
-    return models.map((m) => this.withComponents(m, componentCache)).sort((a, b) => b.downloadedAt.localeCompare(a.downloadedAt))
+    return models.filter(m => !paired.has(m)).map((m) => this.withComponents(m, componentCache)).sort((a, b) => b.downloadedAt.localeCompare(a.downloadedAt))
   }
 
   async get(id: string): Promise<LibraryModel | undefined> {

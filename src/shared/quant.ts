@@ -1,3 +1,4 @@
+import { highExpert, wanExpert } from './video'
 import type { HFFile, ModelEntry, QuantInfo } from './types'
 import { L } from './i18n'
 
@@ -245,22 +246,26 @@ export function selectTransformersFiles(files: HFFile[]): HFFile[] {
  */
 export function buildDiffusionEntries(files: HFFile[], repoId?: string): ModelEntry[] {
   const repoParams = repoId ? parseParamsB(repoId.split('/').pop() ?? '') : null
-  return files
-    .filter((f) => !f.path.includes('/') && /\.(safetensors|gguf)$/i.test(f.path) && f.size >= 100 * 1024 * 1024)
+  const weights = files.filter(f => /\.(safetensors|gguf)$/i.test(f.path) && f.size >= 100 * 1024 * 1024)
+  const paths = weights.map(f => f.path)
+  return weights
+    .filter(f => wanExpert(f.path) ? !!highExpert(f.path, paths) : !f.path.includes('/'))
     .map((f) => {
+      const high = highExpert(f.path, paths)
+      const pair = high ? [f, weights.find(w => w.path === high)!] : [f]
       const base = f.path.replace(/\.(safetensors|gguf)$/i, '')
       const quant = parseQuantName(f.path) ?? (/fp8|f8/i.test(base) ? 'FP8' : /fp16|f16/i.test(base) ? 'F16' : /bf16/i.test(base) ? 'BF16' : /fp32|f32/i.test(base) ? 'F32' : null)
       return {
         key: `diffusion:${f.path.toLowerCase()}`,
-        displayName: base,
+        displayName: high ? `Wan 2.2 T2V A14B · ${quant ?? 'pair'}` : base,
         format: 'diffusion' as const,
         quant: quant ?? (/\.gguf$/i.test(f.path) ? 'GGUF' : 'safetensors'),
         quantInfo: quantInfo(quant),
-        files: [f],
-        totalSize: f.size,
+        files: pair,
+        totalSize: pair.reduce((sum, file) => sum + file.size, 0),
         isMmproj: false,
         isSplit: false,
-        paramsB: parseParamsB(base) ?? repoParams,
+        paramsB: high ? 14 : parseParamsB(base) ?? repoParams,
       }
     })
     .sort((a, b) => b.totalSize - a.totalSize)
