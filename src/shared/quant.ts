@@ -240,13 +240,13 @@ export function selectTransformersFiles(files: HFFile[]): HFFile[] {
 }
 
 /**
- * 画像生成モデルの候補: ルート直下の大きな .safetensors / .gguf を 1 ファイル 1 エントリにする。
+ * 画像生成モデルの候補: ルートまたは diffusion_models 内の大きな .safetensors / .gguf を 1 ファイル 1 エントリにする。
  * 画像生成系のリポジトリ (pipeline が text-to-image など) で使う。実際に 1 ファイルで動くかは中身次第なので、起動時に判定する
  */
 export function buildDiffusionEntries(files: HFFile[], repoId?: string): ModelEntry[] {
   const repoParams = repoId ? parseParamsB(repoId.split('/').pop() ?? '') : null
   return files
-    .filter((f) => !f.path.includes('/') && /\.(safetensors|gguf)$/i.test(f.path) && f.size >= 100 * 1024 * 1024)
+    .filter((f) => /^(?:(?:split_files\/)?diffusion_models\/)?[^/]+\.(safetensors|gguf)$/i.test(f.path) && !/-\d{5}-of-\d{5}\./i.test(f.path) && f.size >= 100 * 1024 * 1024)
     .map((f) => {
       const base = f.path.replace(/\.(safetensors|gguf)$/i, '')
       const quant = parseQuantName(f.path) ?? (/fp8|f8/i.test(base) ? 'FP8' : /fp16|f16/i.test(base) ? 'F16' : /bf16/i.test(base) ? 'BF16' : /fp32|f32/i.test(base) ? 'F32' : null)
