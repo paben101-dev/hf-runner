@@ -124,6 +124,8 @@ Only the generated search query is sent to those services; the query can contain
 
 ### 4. Image generation
 
+[Supported image and video models](docs/SUPPORTED_MODELS.md) lists required components and reference image support for each variant.
+
 Install stable-diffusion.cpp, then search with "Image generation" checked (e.g. `stable-diffusion-v1-5`, `FLUX.1-schnell`). After downloading, launch the model on the "Image generation" page, enter a prompt and click "Generate".
 
 - **LoRA adapters** — with an image model running, choose **Add LoRA** to import one or more local `.safetensors` files. Adjust each strength from −2 to 2 (zero skips it), toggle adapters or clear the stack. HF Runner remembers one stack per model and saves it with generated images. Check the base model before generating, since metadata can be missing or inaccurate.
