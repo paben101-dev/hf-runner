@@ -126,6 +126,8 @@ Only the generated search query is sent to those services; the query can contain
 
 Install stable-diffusion.cpp, then search with "Image generation" checked (e.g. `stable-diffusion-v1-5`, `FLUX.1-schnell`). After downloading, launch the model on the "Image generation" page, enter a prompt and click "Generate".
 
+- **LoRA adapters** — with an image model running, choose **Add LoRA** to import one or more local `.safetensors` files. Adjust each strength from −2 to 2 (zero skips it), toggle adapters or clear the stack. HF Runner remembers one stack per model and saves it with generated images. Check the base model before generating, since metadata can be missing or inaccurate.
+- Imports are copied to `loras/` in the app data directory. Removing an attachment preserves both the original and the copy. Use a recent sd-server with structured LoRA support and leave `--lora-model-dir` unset in custom commands so HF Runner can supply this directory.
 - Components such as FLUX.1's VAE and text encoders are downloaded together with the model and shared between models
 - Generated images are saved with their parameters; "Use these settings" reuses them
 - **Prompts in other languages work too** — turn on "Translate prompts into English" to use a multilingual model (requires llama.cpp) that translates prompts in Japanese, Chinese, Korean, French and other languages into English each time you generate. Choose the translation model next to the checkbox: **Qwen3-4B-Instruct-2507** (recommended, about 2.3 GB, accurate in many languages) or **Qwen3-1.7B** (lightweight, about 1.0 GB, faster and uses less memory, but makes mistakes in German, Spanish, etc.). Text written only with English letters (e.g. French without accents) is treated as English and not translated automatically; use "Preview translation" to translate and replace it
@@ -174,7 +176,7 @@ print(client.chat.completions.create(model="local", messages=[{"role": "user", "
 - **Draft models** for speculative decoding (`-draft-` files that contain only part of a model)
 - **Custom quantizations** not in official llama.cpp (e.g. PrismML Ternary Bonsai `PTQ1_0` / `PQ2_0`)
 - Image-generation models in formats stable-diffusion.cpp can't read (Apple MLX, NVFP4, …)
-- Diffusers-format image-generation models (`model_index.json` + subfolders), LoRA, general img2img editing
+- Diffusers-format image-generation models (`model_index.json` + subfolders), general img2img editing
 - Audio, video, and repositories with only `pytorch_model.bin`
 
 These show the reason in search results and the Library, and cannot be downloaded or launched.

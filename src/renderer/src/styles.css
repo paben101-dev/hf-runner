@@ -240,6 +240,12 @@ pre.code { background: #0b0e12; border: 1px solid var(--border); border-radius: 
 .image-form label.inline, .image-form label.check { flex-direction: row; align-items: center; }
 .image-form input.narrow { width: 84px; }
 .gen-progress { display: flex; flex-direction: column; gap: 4px; min-width: 260px; flex: 1; }
+.image-loras { min-width: 0; margin: 0; border: 1px solid var(--border); border-radius: 8px; padding: 8px 12px; }
+.image-loras .row { flex-wrap: wrap; }
+.image-loras .lora-name { flex: 1 1 12rem; min-width: 0; overflow-wrap: anywhere; }
+.image-loras input[type="range"] { width: 8rem; }
+.image-loras output { min-width: 5ch; font-variant-numeric: tabular-nums; }
+
 .translate-row { display: flex; align-items: center; gap: 10px; flex-wrap: wrap; }
 .ok-text { color: var(--ok); }
 .components-line { align-items: center; }

@@ -12,6 +12,7 @@ import { api, errMsg } from '../api'
 import { ComponentsLine, LaunchButton } from './LibraryPage'
 import { Section, useApp } from '../App'
 import { LoadProgressView } from '../components/LoadProgress'
+import { ImageLoras, useImageLoras } from '../components/ImageLoras'
 import { ProgressBar } from '../components/ProgressBar'
 
 /** 生成画像の URL。メインプロセスの hfimg:// プロトコルが images/ の中のファイルだけを配信する */
@@ -36,6 +37,7 @@ export function ImagePage() {
   const ready = s.state === 'running' && s.engine === 'sdcpp'
   const st = app.imageStatus
   const generating = st.state === 'generating'
+  const loras = useImageLoras(ready ? s.modelId : undefined)
   const [params, setParams] = useState<ImageGenParams>(DEFAULTS)
   const [caps, setCaps] = useState<ImageCapabilities | null>(null)
   const [gallery, setGallery] = useState<GeneratedImage[]>([])
@@ -195,11 +197,11 @@ export function ImagePage() {
   const generate = async () => {
     if (!ready || generating || reading || !params.prompt.trim()) return
     try {
-      let used = params
+      let used = { ...params, loras: loras.items }
       if (translateOn && nonEnglish) {
         setTranslating(true)
         try {
-          used = { ...params, ...(await translateBoth()) }
+          used = { ...used, ...(await translateBoth()) }
         } finally {
           setTranslating(false)
         }
@@ -232,7 +234,9 @@ export function ImagePage() {
   }
   const useParams = (img: GeneratedImage) => {
     if (!img.params.prompt && !img.params.width) return
-    setParams(img.params)
+    const { loras: saved, ...rest } = img.params
+    setParams(rest)
+    loras.update(saved ?? [])
   }
 
   const inputsBusy = generating || translating || reading
@@ -498,6 +502,7 @@ export function ImagePage() {
                   disabled={generating}
                 />
               </label>
+              {ready && <ImageLoras {...loras} family={family} disabled={generating || translating} />}
               <div className="row gap">
                 <label className="inline">
                   {L('サイズ', 'Size')}

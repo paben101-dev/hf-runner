@@ -150,12 +150,13 @@ function main(): void {
   const library = new LibraryManager({ getSettings, components })
   // 画像生成エンジン (stable-diffusion.cpp) は llama.cpp と同じく userData 配下に取得する
   const sd = new SdRuntimeManager(join(app.getPath('userData'), 'sd-runtime'))
-  server = new ServerManager({ runtime, python, sd, components, getSettings, historyPath: join(app.getPath('userData'), 'load-times.json'), customCommand: true })
+  const loraDir = join(app.getPath('userData'), 'loras')
+  server = new ServerManager({ loraDir, runtime, python, sd, components, getSettings, historyPath: join(app.getPath('userData'), 'load-times.json'), customCommand: true })
   // 読み込み時間の記録は別ファイルにする (同じファイルを 2 つのキャッシュで上書きし合わないように)
   helper = new ServerManager({ runtime, python, sd, getSettings, historyPath: join(app.getPath('userData'), 'load-times-helper.json'), portOffset: 100 })
   const translation = new TranslationManager({ hf, library, downloads, helper, runtime, settings })
   const imagesDir = join(app.getPath('userData'), 'images')
-  const images = new ImageGenManager({ server, imagesDir })
+  const images = new ImageGenManager({ server, imagesDir, loraDir })
   protocol.handle('hfimg', (req) => {
     const name = decodeURIComponent(new URL(req.url).pathname.replace(/^\/+/, ''))
     // フォルダをまたぐ名前は拒否する

@@ -46,6 +46,11 @@ export const MAX_HEADER_BYTES = 256 * 1024 * 1024
 
 /** safetensors ファイルの先頭 (8 バイトの長さ + JSON ヘッダ) だけを読んでテンソル形状を集計する */
 export async function readSafetensorsHeader(file: string): Promise<SafetensorsHeader> {
+  return parseSafetensorsHeaderJson((await readTensorIndex(file)).index)
+}
+
+type TensorEntry = { dtype?: string; shape?: number[]; data_offsets?: number[] }
+export async function readTensorIndex(file: string) {
   const handle = await fsp.open(file, 'r')
   try {
     const lenBuf = Buffer.alloc(8)
@@ -54,7 +59,8 @@ export async function readSafetensorsHeader(file: string): Promise<SafetensorsHe
     if (n <= 0 || n > MAX_HEADER_BYTES) throw new Error(L('safetensors ヘッダが不正です', 'Invalid safetensors header'))
     const buf = Buffer.alloc(n)
     await handle.read(buf, 0, n, 8)
-    return parseSafetensorsHeaderJson(JSON.parse(buf.toString('utf8')))
+    const index: Record<string, TensorEntry> & { __metadata__?: Record<string, string> } = JSON.parse(buf.toString('utf8'))
+    return { index, dataBytes: (await handle.stat()).size - 8 - n }
   } finally {
     await handle.close()
   }

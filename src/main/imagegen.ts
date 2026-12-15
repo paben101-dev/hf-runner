@@ -7,6 +7,7 @@ import type { GeneratedImage, ImageCapabilities, ImageGenParams, ImageGenStatus 
 import { FLUX3_FLOW_SHIFT, FLUX3_REFERENCE_LIMIT, isFlux3 } from '@shared/diffusion'
 import { sleep } from '@shared/async'
 import { L } from '@shared/i18n'
+import { importLora, loraRequest } from './lora'
 import type { ServerManager } from './server'
 
 /** sd-server のログに出るステップ進捗: "  |=====>     | 7/20 - 1.23s/it" */
@@ -27,7 +28,7 @@ export class ImageGenManager extends EventEmitter {
   private status: ImageGenStatus = { state: 'idle' }
   private current: { jobId: string; port: number } | null = null
 
-  constructor(private readonly deps: { server: ServerManager; imagesDir: string }) {
+  constructor(private readonly deps: { server: ServerManager; imagesDir: string; loraDir?: string }) {
     super()
     // ログ行からステップ進捗を取り出す
     deps.server.on('line', (line: string) => {
@@ -38,6 +39,11 @@ export class ImageGenManager extends EventEmitter {
       const secPerStep = m[4] === 's/it' ? rate : rate > 0 ? 1 / rate : undefined
       this.setStatus({ ...this.status, step: Number(m[1]), steps: Number(m[2]), secPerStep, elapsedMs: Date.now() - (this.status.startedAt ?? Date.now()) })
     })
+  }
+
+  addLora(file: string) {
+    if (!this.deps.loraDir) throw new Error(L('LoRA フォルダ未設定', 'LoRA directory is not configured'))
+    return importLora(file, this.deps.loraDir)
   }
 
   getStatus(): ImageGenStatus {
@@ -63,11 +69,13 @@ export class ImageGenManager extends EventEmitter {
     const res = await fetch(`http://127.0.0.1:${sd.port}/sdcpp/v1/capabilities`, { signal: AbortSignal.timeout(5000) })
     if (!res.ok) return null
     const c = (await res.json()) as {
+      loras?: { path: string }[]
       samplers?: string[]
       defaults_by_mode?: { img_gen?: { sample_params?: { sample_method?: string } } }
       limits?: { max_width?: number; max_height?: number }
     }
     return {
+      loraPaths: c.loras?.map(item => item.path),
       samplers: c.samplers ?? [],
       defaultSampler: c.defaults_by_mode?.img_gen?.sample_params?.sample_method ?? 'euler_a',
       maxWidth: c.limits?.max_width ?? 2048,
@@ -115,6 +123,10 @@ export class ImageGenManager extends EventEmitter {
     }
     let job: { id: string; poll_url?: string }
     try {
+      if (used.loras?.some(item => item.enabled && item.strength !== 0)) {
+        const caps = await this.capabilities()
+        Object.assign(body, { lora: loraRequest(used.loras, caps?.loraPaths) })
+      }
       const res = await fetch(`http://127.0.0.1:${port}/sdcpp/v1/img_gen`, { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(body), signal: AbortSignal.timeout(30_000) })
       if (!res.ok) throw new Error(L(`生成リクエストが拒否されました (HTTP ${res.status}): `, `The generation request was rejected (HTTP ${res.status}): `) + (await res.text()).slice(0, 300))
       job = (await res.json()) as { id: string; poll_url?: string }

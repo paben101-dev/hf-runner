@@ -266,6 +266,13 @@ export function registerIpc(ctx: IpcContext): void {
   sd.on('progress', (p) => send('sd:progress', p))
 
   // 画像生成
+  ipcMain.handle('image:chooseLoras', async () => {
+    const result = await dialog.showOpenDialog({ properties: ['openFile', 'multiSelections'], filters: [{ name: 'LoRA', extensions: ['safetensors'] }] })
+    if (result.canceled) return []
+    const items = []
+    for (const file of result.filePaths) items.push(await images.addLora(file))
+    return items
+  })
   ipcMain.handle('image:capabilities', () => images.capabilities())
   ipcMain.handle('image:generate', (_e, params: ImageGenParams, referenceImage?: string | string[]) => images.generate(params, referenceImage))
   ipcMain.handle('image:cancel', () => images.cancel())

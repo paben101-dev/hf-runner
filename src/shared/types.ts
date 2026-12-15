@@ -390,8 +390,17 @@ export interface SdBackendOption {
   recommended: boolean
 }
 
+export interface ImageLora {
+  name: string
+  path: string
+  family?: string
+  enabled: boolean
+  strength: number
+}
+
 /** 画像生成のパラメータ */
 export interface ImageGenParams {
+  loras?: ImageLora[]
   prompt: string
   negativePrompt: string
   width: number
@@ -470,6 +479,7 @@ export interface TranslationStatus {
 
 /** sd-server の /sdcpp/v1/capabilities から取り出す、UI で使う情報 */
 export interface ImageCapabilities {
+  loraPaths?: string[]
   samplers: string[]
   defaultSampler: string
   maxWidth: number
@@ -657,6 +667,7 @@ export interface Api {
   }
   /** 画像生成 (起動中のモデルが画像生成モデルのときに使える) */
   image: {
+    chooseLoras(): Promise<ImageLora[]>
     capabilities(): Promise<ImageCapabilities | null>
     generate(params: ImageGenParams, referenceImage?: string | string[]): Promise<ImageGenStatus>
     cancel(): Promise<void>

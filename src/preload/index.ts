@@ -92,6 +92,7 @@ const api: Api = {
     onProgress: (cb) => on('sd:progress', cb),
   },
   image: {
+    chooseLoras: () => invoke('image:chooseLoras'),
     capabilities: () => invoke('image:capabilities'),
     generate: (params, referenceImage) => invoke('image:generate', params, referenceImage),
     cancel: () => invoke('image:cancel'),
