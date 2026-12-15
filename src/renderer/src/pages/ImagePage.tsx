@@ -36,6 +36,7 @@ export function ImagePage() {
   const ready = s.state === 'running' && s.engine === 'sdcpp'
   const st = app.imageStatus
   const generating = st.state === 'generating'
+  const loras = useImageLoras(ready ? s.modelId : undefined)
   const [params, setParams] = useState<ImageGenParams>(DEFAULTS)
   const [caps, setCaps] = useState<ImageCapabilities | null>(null)
   const [gallery, setGallery] = useState<GeneratedImage[]>([])
@@ -82,7 +83,6 @@ export function ImagePage() {
   const diffusionModels = useMemo(() => app.library.filter((m) => m.format === 'diffusion'), [app.library])
   // 起動中のモデルのテキストエンコーダーが CLIP (SD1.x / SD2.x / SDXL) なら英語プロンプト向け
   const running = useMemo(() => app.library.find((m) => m.id === s.modelId), [app.library, s.modelId])
-  const loras = useImageLoras(ready ? s.modelId : undefined)
   const family = running?.header?.diffusion?.family ?? 'unet'
   const clipOnly = ready && ['unet', 'sd1', 'sd2', 'sdxl'].includes(family)
   // 系統が変わったら、その系統の推奨値 (FLUX schnell は 4 ステップ / CFG 1 など) をパラメータに入れる
