@@ -6,6 +6,7 @@ import { getLang, L, resolveLang, setLang } from '@shared/i18n'
 import { ComponentManager } from './components'
 import { DownloadManager } from './downloads'
 import { HfClient } from './hf'
+import { VideoManager, clipName } from './video'
 import { ImageGenManager } from './imagegen'
 import { registerIpc } from './ipc'
 import { generateApiKey, LanServer } from './lan'
@@ -29,8 +30,8 @@ if (dataDir) {
   app.setPath('sessionData', dataDir)
 }
 
-// 生成画像をレンダラーに見せるための独自プロトコル (hfimg://images/<ファイル名>)。images/ の中のファイルだけを配信する
-protocol.registerSchemesAsPrivileged([{ scheme: 'hfimg', privileges: { standard: true, secure: true, supportFetchAPI: true } }])
+// Generated media uses separate hfimg://images and hfimg://videos roots.
+protocol.registerSchemesAsPrivileged([{ scheme: 'hfimg', privileges: { standard: true, secure: true, supportFetchAPI: true, stream: true } }])
 
 let mainWindow: BrowserWindow | null = null
 let splash: Splash | null = null
@@ -156,11 +157,18 @@ function main(): void {
   helper = new ServerManager({ runtime, python, sd, getSettings, historyPath: join(app.getPath('userData'), 'load-times-helper.json'), portOffset: 100 })
   const translation = new TranslationManager({ hf, library, downloads, helper, runtime, settings })
   const imagesDir = join(app.getPath('userData'), 'images')
+  const videos = new VideoManager(server, join(app.getPath('userData'), 'videos'))
   const images = new ImageGenManager({ server, imagesDir, loraDir })
   protocol.handle('hfimg', (req) => {
-    const name = decodeURIComponent(new URL(req.url).pathname.replace(/^\/+/, ''))
+    const url = new URL(req.url)
+    const name = decodeURIComponent(url.pathname.replace(/^\/+/, ''))
     // フォルダをまたぐ名前は拒否する
     if (!name || name.includes('/') || name.includes('\\') || name.includes('..')) return new Response('not found', { status: 404 })
+    if (url.hostname === 'videos') {
+      if (!clipName(name)) return new Response('not found', { status: 404 })
+      const range = req.headers.get('range')
+      return net.fetch(pathToFileURL(videos.file(name)).href, { headers: range ? { Range: range } : {} })
+    }
     return net.fetch(pathToFileURL(join(imagesDir, name)).href)
   })
 
@@ -200,7 +208,7 @@ function main(): void {
     await lan?.apply()
   }
 
-  registerIpc({ getWindow: () => mainWindow, settings, hf, downloads, runtime, python, sd, images, components, translation, server, helper, library, lan, onSettingsChanged: applyServerMode })
+  registerIpc({ getWindow: () => mainWindow, settings, hf, downloads, runtime, python, sd, images, videos, components, translation, server, helper, library, lan, onSettingsChanged: applyServerMode })
   mainWindow = createWindow()
   void applyServerMode()
 

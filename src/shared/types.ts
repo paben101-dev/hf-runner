@@ -1,3 +1,4 @@
+import type { VideoClip, VideoFormat, VideoProgress, VideoRequest } from './video'
 // メイン / プリロード / レンダラで共有する型定義
 
 import type { ComponentLicense, ComponentRole, DiffusionInfo } from './diffusion'
@@ -522,6 +523,7 @@ export interface LoadProgress {
 }
 
 export interface ServerStatus {
+  video?: boolean
   state: ServerState
   engine?: EngineId
   progress?: LoadProgress
@@ -666,6 +668,15 @@ export interface Api {
     onProgress(cb: (p: RuntimeProgress) => void): Unsubscribe
   }
   /** 画像生成 (起動中のモデルが画像生成モデルのときに使える) */
+  video: {
+    formats(): Promise<VideoFormat[]>
+    generate(request: VideoRequest): Promise<VideoClip | null>
+    cancel(): Promise<void>
+    list(): Promise<VideoClip[]>
+    export(name: string): Promise<void>
+    openFolder(): Promise<void>
+    onProgress(cb: (progress: VideoProgress) => void): () => void
+  }
   image: {
     chooseLoras(): Promise<ImageLora[]>
     capabilities(): Promise<ImageCapabilities | null>

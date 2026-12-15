@@ -30,11 +30,12 @@ import { api, errMsg } from './api'
 import { SearchPage } from './pages/SearchPage'
 import { LibraryPage } from './pages/LibraryPage'
 import { ChatPage } from './pages/ChatPage'
+import { VideoPage } from './pages/VideoPage'
 import { ImagePage } from './pages/ImagePage'
 import { SettingsPage } from './pages/SettingsPage'
 import { ProgressBar } from './components/ProgressBar'
 
-export type Page = 'search' | 'library' | 'chat' | 'image' | 'settings'
+export type Page = 'search' | 'library' | 'chat' | 'image' | 'video' | 'settings'
 
 interface Toast {
   id: number
@@ -350,7 +351,8 @@ export function App() {
             <NavButton page="search" label={L('モデルを探す', 'Find models')} icon="🔍" />
             <NavButton page="library" label={L('ライブラリ', 'Library')} icon="📦" badge={activeDownloads || undefined} />
             <NavButton page="chat" label={L('チャット', 'Chat')} icon="💬" dot={isSd ? undefined : serverDot} />
-            <NavButton page="image" label={L('画像生成', 'Image generation')} icon="🎨" dot={isSd ? (imageStatus.state === 'generating' ? 'warn' : serverDot) : undefined} />
+            <NavButton page="image" label={L('画像生成', 'Image generation')} icon="🎨" dot={isSd && !server.video ? (imageStatus.state === 'generating' ? 'warn' : serverDot) : undefined} />
+            <NavButton page="video" label={L('動画生成', 'Video generation')} icon="🎬" dot={server.video ? serverDot : undefined} />
             <NavButton page="settings" label={L('設定', 'Settings')} icon="⚙️" />
           </nav>
           <div className="sidebar-footer">
@@ -414,6 +416,9 @@ export function App() {
           </div>
           <div className={page === 'image' ? 'page-host' : 'page-host hidden'}>
             <ImagePage />
+          </div>
+          <div className={page === 'video' ? 'page-host' : 'page-host hidden'}>
+            <VideoPage />
           </div>
           <div className={page === 'settings' ? 'page-host' : 'page-host hidden'}>
             <SettingsPage />

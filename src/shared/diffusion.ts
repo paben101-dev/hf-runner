@@ -2,6 +2,7 @@
 // llama.cpp / Transformers ではなく stable-diffusion.cpp で扱う
 // 表示用の文言 (ラベル・注記・ライセンスの制限) は参照時の言語で返すため getter にしている
 
+import { WAN } from './video'
 import { L } from './i18n'
 
 /** GGUF の general.architecture に入る拡散モデル系の名前 (ComfyUI-GGUF の変換で使われるもの) */
@@ -105,6 +106,7 @@ export function detectDiffusionByKeys(keys: string[]): DiffusionInfo | null {
 
   let family: string | null = null
   if (under('emb_in.image') && (under('txt_mode_blocks') || under('single_blocks') || under('single_transformer_blocks'))) family = 'flux3'
+  else if (under('patch_embedding') && (under('blocks.0.cross_attn') || under('blocks.0.self_attn'))) family = 'wan'
   else if (under('double_blocks') || under('single_blocks')) family = 'flux'
   else if (under('joint_blocks')) family = 'sd3'
   else if (under('transformer_blocks') && under('modulation')) family = 'qwen_image_2.1'
@@ -123,6 +125,10 @@ export function detectDiffusionByKeys(keys: string[]): DiffusionInfo | null {
 
 /** ファイル名でしか区別できない派生 (Qwen-Image 2.1 の PE-T2I / PE-I2I は専用のテキストエンコーダーを使う) */
 export function refineFamilyByName(info: DiffusionInfo | null, fileName: string): DiffusionInfo | null {
+  // Wan checkpoints share an architecture tag across incompatible variants.
+  const name = fileName.toLowerCase().replace(/[-_. ]/g, '')
+  if (/^wan22(ti2v5b|5bti2v)/.test(name) && !/lora|vace|control|lightning|distill/.test(name) &&
+      (!info || ['wan', 'dit', 'unet'].includes(info.family))) return { family: WAN, singleFile: false }
   if (!info) return null
   // Official checkpoints share the filename model.safetensors, so include the repository directory.
   if (info.family === 'flux3' || (info.family === 'flux' && /flux[-_.]?3[-_ .]*(image[-_ .]*)?klein/i.test(fileName))) {
@@ -162,6 +168,7 @@ export const DIFFUSION_FAMILY_LABEL: Record<string, string> = {
   get hunyuan_video() {
     return L('HunyuanVideo (動画)', 'HunyuanVideo (video)')
   },
+  [WAN]: 'Wan 2.2 TI2V 5B',
   get wan() {
     return L('Wan (動画)', 'Wan (video)')
   },
@@ -310,6 +317,15 @@ const QWEN21_VAE: ComponentSpec = { role: 'vae', options: [src('Comfy-Org/Qwen-I
 export const COMPONENT_CATALOG: Record<string, ComponentSpec[]> = {
   flux3: FLUX3_PARTS,
   flux3_base: FLUX3_PARTS,
+  [WAN]: [
+    { role: 't5xxl', options: [
+      src('city96/umt5-xxl-encoder-gguf', 'umt5-xxl-encoder-Q4_K_M.gguf', 3200, 'UMT5-XXL Q4_K_M'),
+      src('city96/umt5-xxl-encoder-gguf', 'umt5-xxl-encoder-Q8_0.gguf', 5400, 'UMT5-XXL Q8_0'),
+    ] },
+    { role: 'vae', options: [
+      src('Comfy-Org/Wan_2.2_ComfyUI_Repackaged', 'split_files/vae/wan2.2_vae.safetensors', 1410, 'Wan 2.2 VAE'),
+    ] },
+  ],
   flux: [FLUX_VAE, CLIP_L, T5XXL],
   sd3: [
     CLIP_L,

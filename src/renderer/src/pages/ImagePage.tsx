@@ -1,3 +1,4 @@
+import { WAN } from '@shared/video'
 import { useEffect, useMemo, useRef, useState } from 'react'
 import type { GeneratedImage, ImageCapabilities, ImageGenParams, LibraryModel } from '@shared/types'
 import { IMAGE_SIZE_PRESETS } from '@shared/engines'
@@ -34,7 +35,7 @@ function ElapsedSeconds({ since }: { since: number }) {
 export function ImagePage() {
   const app = useApp()
   const s = app.server
-  const ready = s.state === 'running' && s.engine === 'sdcpp'
+  const ready = !s.video && s.state === 'running' && s.engine === 'sdcpp'
   const st = app.imageStatus
   const generating = st.state === 'generating'
   const loras = useImageLoras(ready ? s.modelId : undefined)
@@ -81,7 +82,7 @@ export function ImagePage() {
     }
   }, [st.state, st.result])
 
-  const diffusionModels = useMemo(() => app.library.filter((m) => m.format === 'diffusion'), [app.library])
+  const diffusionModels = useMemo(() => app.library.filter((m) => m.format === 'diffusion' && m.header?.diffusion?.family !== WAN), [app.library])
   // 起動中のモデルのテキストエンコーダーが CLIP (SD1.x / SD2.x / SDXL) なら英語プロンプト向け
   const running = useMemo(() => app.library.find((m) => m.id === s.modelId), [app.library, s.modelId])
   const family = s.diffusionFamily ?? running?.header?.diffusion?.family ?? 'unet'
@@ -264,7 +265,7 @@ export function ImagePage() {
           ) : undefined
         }
       >
-        {s.state === 'starting' && s.engine === 'sdcpp' && (
+        {!s.video && s.state === 'starting' && s.engine === 'sdcpp' && (
           <div className="chat-loading">
             <div className="muted small">{L(`${s.modelName} を読み込み中…`, `Loading ${s.modelName}…`)}</div>
             <LoadProgressView progress={s.progress} />

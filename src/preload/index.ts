@@ -91,6 +91,15 @@ const api: Api = {
     install: (backend) => invoke('sd:install', backend),
     onProgress: (cb) => on('sd:progress', cb),
   },
+  video: {
+    formats: () => invoke('video:formats'),
+    generate: params => invoke('video:generate', params),
+    cancel: () => invoke('video:cancel'),
+    list: () => invoke('video:list'),
+    export: name => invoke('video:export', name),
+    openFolder: () => invoke('video:openFolder'),
+    onProgress: cb => on('video:progress', cb),
+  },
   image: {
     chooseLoras: () => invoke('image:chooseLoras'),
     capabilities: () => invoke('image:capabilities'),
