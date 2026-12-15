@@ -144,7 +144,7 @@ Qwen-Image Edit と Qwen-Image 2.1 (Turbo を含む) は、必要な部品を取
 
 ### 動画生成
 
-「動画生成」→「Wan 2.2 を探す」から Wan 2.2 TI2V 5B を選びます。テキストのみ、開始画像、開始・終了画像に対応します。[設定とプリセット（英語）](docs/VIDEO_GENERATION.md)
+「動画生成」でテキスト専用の Wan 2.2 T2V A14B、または開始・終了画像も使える TI2V 5B を選びます。[設定とプリセット（英語）](docs/VIDEO_GENERATION.md)
 
 ### 5. 他の PC やアプリから使う(サーバーモード)
 
@@ -182,7 +182,7 @@ print(client.chat.completions.create(model="local", messages=[{"role": "user", "
 - 公式の llama.cpp に無い **独自形式の量子化**(PrismML の Ternary Bonsai `PTQ1_0` / `PQ2_0` など)
 - Apple MLX 用・NVFP4 など、stable-diffusion.cpp が読めない形式の画像生成モデル
 - Diffusers 形式(`model_index.json` + フォルダ分け)の画像生成モデル、汎用の画像編集(img2img)
-- 音声、Wan 2.2 TI2V 5B 以外の動画モデル、`pytorch_model.bin` だけのリポジトリ
+- 音声、Wan 2.2 TI2V 5B と T2V A14B 以外の動画モデル、`pytorch_model.bin` だけのリポジトリ
 
 これらは検索結果やライブラリに理由が表示され、ダウンロード・起動できないようになっています。
 

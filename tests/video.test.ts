@@ -1,3 +1,5 @@
+import { buildDiffusionEntries } from '../src/shared/quant'
+import { A14B, A14B_DEFAULTS } from '../src/shared/video'
 import fs from 'node:fs/promises'
 import http from 'node:http'
 import os from 'node:os'
@@ -39,7 +41,7 @@ async function fixture(result: object, formats = ['webm', 'mp4']) {
   })
   const address = server.address()
   if (!address || typeof address === 'string') throw new Error('Missing test port')
-  const status = { video: true, state: 'running', port: address.port }
+  const status = { video: true, videoFamily: WAN, state: 'running', port: address.port }
   return { dir, calls, bodies, status, manager: new VideoManager({ getStatus: () => status } as unknown as ServerManager, dir) }
 }
 
@@ -70,6 +72,7 @@ describe('Wan 2.2 TI2V', () => {
     expect(bodies[0]).toMatchObject({ init_image: start, end_image: end, video_frames: 17, fps: 16,
       sample_params: { sample_steps: 10, flow_shift: 5, guidance: { txt_cfg: 5 } }, lora: [{ multiplier: 0.6 }] })
     expect(bodies[0]).not.toHaveProperty('batch_count')
+    expect(bodies[0]).not.toHaveProperty('high_noise_sample_params')
     expect(clip!.params.seed).toBeGreaterThanOrEqual(0)
     expect(clip!.params).not.toHaveProperty('start')
     expect(clip!.params).not.toHaveProperty('end')
@@ -98,5 +101,40 @@ describe('Wan 2.2 TI2V', () => {
     await expect(manager.generate(defaults, () => {})).rejects.toThrow('Out of memory')
     status.video = false
     await expect(manager.formats()).rejects.toThrow()
+  })
+})
+
+describe('Wan 2.2 T2V A14B', () => {
+  const low = 'Wan2.2-T2V-A14B-LowNoise-Q5_K_M.gguf'
+  const high = low.replace('Low', 'High')
+  const request = { ...defaults, ...A14B_DEFAULTS, steps: 20, family: A14B }
+
+  it('groups matching experts low first and selects the correct VAE', () => {
+    const files = [high, low, low.replace('Q5', 'Q4')].map(path => ({ path, size: 9e9 }))
+    const entries = buildDiffusionEntries(files)
+    expect(entries).toHaveLength(1)
+    expect(entries[0]).toMatchObject({ files: [files[1], files[0]], totalSize: 18e9, quant: 'Q5_K_M' })
+    for (const name of [low, high, 'wan2.2_t2v_high_noise_14B_fp16.safetensors'])
+      expect(refineFamilyByName(detectDiffusion('wan'), name)?.family).toBe(A14B)
+    expect(refineFamilyByName(detectDiffusion('wan'), low.replace('T2V', 'I2V'))?.family).not.toBe(A14B)
+    expect(COMPONENT_CATALOG[A14B].map(s => s.options[0].path)).toEqual(['umt5-xxl-encoder-Q4_K_M.gguf', 'split_files/vae/wan_2.1_vae.safetensors'])
+  })
+
+  it('rejects reference images and invalid splits', () => {
+    for (const change of [{ start: 'data:image/png;base64,QUJD' }, { highSteps: 0 }, { highSteps: 20 }, { boundary: 1 }])
+      expect(() => validateVideo({ ...request, ...change }, true)).toThrow()
+  })
+
+  it.each([-1, 8])('preserves total steps and routes both LoRAs with highSteps %i', async highSteps => {
+    const { manager, status, bodies } = await fixture({ status: 'completed', result: { output_format: 'webm', b64_json: 'GkXfow==' } })
+    status.videoFamily = A14B
+    const adapter = { enabled: true, strength: 0.6, name: 'style', path: 'a'.repeat(64) + '.safetensors' }
+    const clip = await manager.generate({ ...request, highSteps, loras: [adapter], highLoras: [{ ...adapter, strength: 0.3 }] }, () => {})
+    expect(bodies[0]).toMatchObject({
+      sample_params: { sample_steps: highSteps === -1 ? 20 : 12, flow_shift: 12, guidance: { txt_cfg: 3 } },
+      high_noise_sample_params: { sample_steps: highSteps }, moe_boundary: 0.875,
+      lora: [{ multiplier: 0.6 }, { multiplier: 0.3, is_high_noise: true }],
+    })
+    expect(clip?.params).toMatchObject({ family: A14B, highSteps, steps: 20 })
   })
 })

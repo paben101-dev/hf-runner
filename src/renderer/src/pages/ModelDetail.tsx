@@ -1,4 +1,4 @@
-import { WAN, WAN_REPO } from '@shared/video'
+import { A14B, A14B_REPO, isVideoFamily, WAN_REPO, wanExpert } from '@shared/video'
 import { useEffect, useMemo, useState } from 'react'
 import type { DownloadJob, FitResult, HFModelConfig, HFModelInfo, HFModelSummary, ModelEntry, ModelHeaderInfo, Precision, RepoFilesResult, ServerStartOptions } from '@shared/types'
 import { downloadJobId } from '@shared/jobs'
@@ -59,7 +59,7 @@ export function ModelDetail({ repoId, onOpenRepo }: { repoId: string; onOpenRepo
         const tasks: Promise<unknown>[] = []
         // 種類が言語モデルと分かっているリポジトリ (pipeline が text-generation など) はヘッダを読みに行かない。
         // 画像生成系か種類不明なら、全ファイルをヘッダだけ読んで判定する (同時 4 件まで。部品の要否はファイルごとに違いうる)
-        const textRepo = !!i?.pipelineTag && !isImageGenRepo(i) && !/^(text|image)-to-video$/.test(i.pipelineTag) && repoId !== WAN_REPO
+        const textRepo = !!i?.pipelineTag && !isImageGenRepo(i) && !/^(text|image)-to-video$/.test(i.pipelineTag) && repoId !== WAN_REPO && repoId !== A14B_REPO
         if (textRepo) setDiffChecks(new Map())
         else if (f.diffusionEntries.length > 0) {
           tasks.push(
@@ -122,8 +122,9 @@ export function ModelDetail({ repoId, onOpenRepo }: { repoId: string; onOpenRepo
   const hfUrl = `https://huggingface.co/${repoId}`
   const needsToken = !!info?.gated && !app.settings?.hfToken
   // 画像生成系のリポジトリ (pipeline が text-to-image など、または GGUF ヘッダ / ファイルの中身が拡散モデル) は、GGUF も含めて画像生成モデルとして扱う
-  const isWan = repoId === WAN_REPO || header?.diffusion?.family === WAN || [...(diffChecks?.values() ?? [])].some(d => d?.family === WAN)
-  const byPipeline = repoId === WAN_REPO || isImageGenRepo(info)
+  const a14b = repoId === A14B_REPO || files?.diffusionEntries.some(e => wanExpert(e.files[0].path))
+  const isWan = a14b || repoId === WAN_REPO || isVideoFamily(header?.diffusion?.family) || [...(diffChecks?.values() ?? [])].some(d => isVideoFamily(d?.family))
+  const byPipeline = repoId === WAN_REPO || repoId === A14B_REPO || isImageGenRepo(info)
   const isImageGen = byPipeline || !!header?.diffusion || (!!diffChecks && [...diffChecks.values()].some((v) => v !== null))
   const diffusionEntries = useMemo(() => {
     if (!files) return []
@@ -202,14 +203,14 @@ export function ModelDetail({ repoId, onOpenRepo }: { repoId: string; onOpenRepo
             <span className="tag img">{isWan ? L('動画生成', 'Video generation') : L('画像生成', 'Image generation')}</span> {L('stable-diffusion.cpp で実行', 'Runs with stable-diffusion.cpp')}
           </h3>
           <p className="muted small">
-            {isWan ? L('Wan 2.2 TI2V 5B は UMT5-XXL と Wan 2.2 VAE を使用します。', 'For Wan 2.2 TI2V 5B, choose Q4_K_M and include UMT5-XXL and Wan 2.2 VAE.') : L(
+            {a14b ? L('高・低ノイズモデルをまとめて取得します。UMT5-XXL と Wan 2.1 VAE が必要です。', 'Each A14B download includes both experts. Try Q5_K_M with UMT5-XXL and Wan 2.1 VAE.') : isWan ? L('Wan 2.2 TI2V 5B は UMT5-XXL と Wan 2.2 VAE を使用します。', 'For Wan 2.2 TI2V 5B, choose Q4_K_M and include UMT5-XXL and Wan 2.2 VAE.') : L(
               '画像生成(拡散)モデルです。Stable Diffusion 1.x / SDXL の 1 ファイル版はそのまま、FLUX / Qwen-Image / SD3 のように本体だけのファイルは必要な部品(テキストエンコーダー・VAE)を自動で一緒に取得します。',
               'An image generation (diffusion) model. Single-file Stable Diffusion 1.x / SDXL models run as is; model-only files such as FLUX / Qwen-Image / SD3 automatically get the required components (text encoder, VAE) as well.',
             )}
           </p>
           <div className="entries">
             {diffusionEntries.map((e) => (
-              <DiffusionRow key={e.key} repoId={repoId} entry={e} fit={imgFits.get(e.key)} info={info} diff={diffChecks?.get(e.key) ?? null} />
+              <DiffusionRow key={e.key} repoId={repoId} entry={e} fit={imgFits.get(e.key)} info={info} diff={diffChecks?.get(e.key) ?? (wanExpert(e.files[0].path) ? { family: A14B, singleFile: false } : null)} />
             ))}
           </div>
         </>
@@ -358,7 +359,7 @@ function useEntryState(repoId: string, entry: ModelEntry) {
     setBusy(true)
     try {
       await api.server.start({ modelId: owned.id, ...opts })
-      app.setPage(owned.header?.diffusion?.family === WAN ? 'video' : owned.format === 'diffusion' ? 'image' : 'chat')
+      app.setPage(isVideoFamily(owned.header?.diffusion?.family) ? 'video' : owned.format === 'diffusion' ? 'image' : 'chat')
     } catch (e) {
       app.toast(errMsg(e), 'error')
     } finally {
@@ -495,7 +496,7 @@ function DiffusionRow({ repoId, entry, fit, info, diff }: { repoId: string; entr
           {unsupported && <span className="tag warn">{L('非対応の形式', 'Unsupported format')}</span>}
         </div>
         <div className="entry-sub muted small">
-          {entry.files[0].path}
+          {entry.files.map(f => f.path).join(' + ')}
           {entry.paramsB ? ` · ${formatParams(entry.paramsB)}` : ''}
           {multiPart && !catalog && L(' · この系統の部品 (テキストエンコーダー / VAE) の入手先が未登録のため、現在は実行できません', " · Can't run yet: no source is registered for this family's components (text encoder / VAE)")}
         </div>

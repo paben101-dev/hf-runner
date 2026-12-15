@@ -1,4 +1,4 @@
-import { WAN } from '@shared/video'
+import { isVideoFamily } from '@shared/video'
 import { useEffect, useMemo, useRef, useState } from 'react'
 import type { GeneratedImage, ImageCapabilities, ImageGenParams, LibraryModel } from '@shared/types'
 import { IMAGE_SIZE_PRESETS } from '@shared/engines'
@@ -82,7 +82,7 @@ export function ImagePage() {
     }
   }, [st.state, st.result])
 
-  const diffusionModels = useMemo(() => app.library.filter((m) => m.format === 'diffusion' && m.header?.diffusion?.family !== WAN), [app.library])
+  const diffusionModels = useMemo(() => app.library.filter((m) => m.format === 'diffusion' && !isVideoFamily(m.header?.diffusion?.family)), [app.library])
   // 起動中のモデルのテキストエンコーダーが CLIP (SD1.x / SD2.x / SDXL) なら英語プロンプト向け
   const running = useMemo(() => app.library.find((m) => m.id === s.modelId), [app.library, s.modelId])
   const family = s.diffusionFamily ?? running?.header?.diffusion?.family ?? 'unet'

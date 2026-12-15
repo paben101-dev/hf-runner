@@ -4,10 +4,10 @@ import { L } from '@shared/i18n'
 import { api, errMsg } from '../api'
 import { useApp } from '../App'
 
-export function useImageLoras(modelId?: string) {
+export function useImageLoras(modelId?: string, storageKey = 'imageLoras') {
   const [stacks, setStacks] = useState<Record<string, ImageLora[]>>(() => {
     try {
-      return JSON.parse(localStorage.getItem('imageLoras') ?? '{}') ?? {}
+      return JSON.parse(localStorage.getItem(storageKey) ?? '{}') ?? {}
     } catch {
       return {}
     }
@@ -16,20 +16,21 @@ export function useImageLoras(modelId?: string) {
   const update = (next: ImageLora[]) => {
     if (!modelId) return
     const saved = { ...stacks, [modelId]: next }
-    localStorage.setItem('imageLoras', JSON.stringify(saved))
+    localStorage.setItem(storageKey, JSON.stringify(saved))
     setStacks(saved)
   }
   return { items, update }
 }
 
 interface Props {
+  label?: string
   items: ImageLora[]
   update: (items: ImageLora[]) => void
   family: string
   disabled: boolean
 }
 
-export function ImageLoras({ items, update, family, disabled }: Props) {
+export function ImageLoras({ label, items, update, family, disabled }: Props) {
   const app = useApp()
   const [busy, setBusy] = useState(false)
   const add = async () => {
@@ -51,7 +52,7 @@ export function ImageLoras({ items, update, family, disabled }: Props) {
 
   return (
     <fieldset className="image-loras stack" disabled={disabled || busy}>
-      <legend>LoRA {items.length > 0 && `(${items.filter(x => x.enabled && x.strength !== 0).length}/${items.length})`}</legend>
+      <legend>{label ?? 'LoRA'} {items.length > 0 && `(${items.filter(x => x.enabled && x.strength !== 0).length}/${items.length})`}</legend>
       {items.map(item => (
         <div key={item.path}>
           <div className="row gap">

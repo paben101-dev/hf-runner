@@ -2,7 +2,7 @@
 // llama.cpp / Transformers ではなく stable-diffusion.cpp で扱う
 // 表示用の文言 (ラベル・注記・ライセンスの制限) は参照時の言語で返すため getter にしている
 
-import { WAN } from './video'
+import { WAN, A14B, wanExpert } from './video'
 import { L } from './i18n'
 
 /** GGUF の general.architecture に入る拡散モデル系の名前 (ComfyUI-GGUF の変換で使われるもの) */
@@ -126,6 +126,8 @@ export function detectDiffusionByKeys(keys: string[]): DiffusionInfo | null {
 /** ファイル名でしか区別できない派生 (Qwen-Image 2.1 の PE-T2I / PE-I2I は専用のテキストエンコーダーを使う) */
 export function refineFamilyByName(info: DiffusionInfo | null, fileName: string): DiffusionInfo | null {
   // Wan checkpoints share an architecture tag across incompatible variants.
+  if (wanExpert(fileName) && (!info || ['wan', 'dit', 'unet'].includes(info.family)))
+    return { family: A14B, singleFile: false }
   const name = fileName.toLowerCase().replace(/[-_. ]/g, '')
   if (/^wan22(ti2v5b|5bti2v)/.test(name) && !/lora|vace|control|lightning|distill/.test(name) &&
       (!info || ['wan', 'dit', 'unet'].includes(info.family))) return { family: WAN, singleFile: false }
@@ -168,6 +170,7 @@ export const DIFFUSION_FAMILY_LABEL: Record<string, string> = {
   get hunyuan_video() {
     return L('HunyuanVideo (動画)', 'HunyuanVideo (video)')
   },
+  [A14B]: 'Wan 2.2 T2V A14B',
   [WAN]: 'Wan 2.2 TI2V 5B',
   get wan() {
     return L('Wan (動画)', 'Wan (video)')
@@ -311,17 +314,24 @@ const FLUX3_PARTS: ComponentSpec[] = [
   },
 ]
 
+const UMT5: ComponentSpec = { role: 't5xxl', options: [
+  src('city96/umt5-xxl-encoder-gguf', 'umt5-xxl-encoder-Q4_K_M.gguf', 3200, 'UMT5-XXL Q4_K_M'),
+  src('city96/umt5-xxl-encoder-gguf', 'umt5-xxl-encoder-Q8_0.gguf', 5400, 'UMT5-XXL Q8_0'),
+] }
 const QWEN21_VAE: ComponentSpec = { role: 'vae', options: [src('Comfy-Org/Qwen-Image-2.1', 'vae/qwen_image_2.1_vae_bf16.safetensors', 644, 'Qwen-Image 2.1 VAE')] }
 
 /** 系統 → 必要な部品。1 ファイル完結の系統 (sd1 / sdxl) は空 */
 export const COMPONENT_CATALOG: Record<string, ComponentSpec[]> = {
   flux3: FLUX3_PARTS,
   flux3_base: FLUX3_PARTS,
-  [WAN]: [
-    { role: 't5xxl', options: [
-      src('city96/umt5-xxl-encoder-gguf', 'umt5-xxl-encoder-Q4_K_M.gguf', 3200, 'UMT5-XXL Q4_K_M'),
-      src('city96/umt5-xxl-encoder-gguf', 'umt5-xxl-encoder-Q8_0.gguf', 5400, 'UMT5-XXL Q8_0'),
+  [A14B]: [
+    UMT5,
+    { role: 'vae', options: [
+      src('Comfy-Org/Wan_2.1_ComfyUI_repackaged', 'split_files/vae/wan_2.1_vae.safetensors', 254, 'Wan 2.1 VAE'),
     ] },
+  ],
+  [WAN]: [
+    UMT5,
     { role: 'vae', options: [
       src('Comfy-Org/Wan_2.2_ComfyUI_Repackaged', 'split_files/vae/wan2.2_vae.safetensors', 1410, 'Wan 2.2 VAE'),
     ] },

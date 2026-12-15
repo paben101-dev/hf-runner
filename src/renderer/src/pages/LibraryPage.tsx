@@ -1,4 +1,4 @@
-import { WAN } from '@shared/video'
+import { A14B, highExpert, isVideoFamily } from '@shared/video'
 import { useMemo, useState } from 'react'
 import type { DownloadJob, LibraryModel, Precision } from '@shared/types'
 import { COMPONENT_ROLE_LABEL, DIFFUSION_FAMILY_LABEL, missingComponents } from '@shared/diffusion'
@@ -23,7 +23,7 @@ export function LibraryPage() {
     setBusyId(m.id)
     try {
       await api.server.start({ modelId: m.id, precision, trustRemoteCode })
-      app.setPage(m.header?.diffusion?.family === WAN ? 'video' : m.format === 'diffusion' ? 'image' : 'chat')
+      app.setPage(isVideoFamily(m.header?.diffusion?.family) ? 'video' : m.format === 'diffusion' ? 'image' : 'chat')
     } catch (e) {
       app.toast(errMsg(e), 'error')
     } finally {
@@ -170,6 +170,10 @@ export function launchBlock(m: LibraryModel, downloads: DownloadJob[]): { label:
   }
   const d = m.header?.diffusion
   if (d?.unsupported) return { label: L('非対応', 'Unsupported'), reason: d.unsupported }
+  if (d?.family === A14B && !highExpert(m.mainFile, m.files)) return {
+    label: L('ペアが必要です', 'Incomplete pair'),
+    reason: L('同じ量子化の高・低ノイズモデルが必要です', 'Add matching low- and high-noise checkpoints of the same quantization.'),
+  }
   const comps = m.components ?? []
   if (componentJobs(downloads, m).length > 0) return {
       label: L('⇣ 部品を取得中…', '⇣ Getting components…'),

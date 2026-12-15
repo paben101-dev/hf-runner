@@ -143,7 +143,7 @@ For Qwen-Image Edit and Qwen-Image 2.1 (including Turbo), select **Add image inp
 
 ### Video generation
 
-Open **Video generation → Find Wan 2.2** to try text-to-video or start/end frame conditioning with Wan 2.2 TI2V 5B. See the [setup guide and memory presets](docs/VIDEO_GENERATION.md).
+Open **Video generation** and choose Wan 2.2 T2V A14B for text prompts or TI2V 5B for optional start and end frames. See the [setup guide and memory presets](docs/VIDEO_GENERATION.md).
 
 ### 5. Use it from other PCs and apps (server mode)
 
@@ -181,7 +181,7 @@ print(client.chat.completions.create(model="local", messages=[{"role": "user", "
 - **Custom quantizations** not in official llama.cpp (e.g. PrismML Ternary Bonsai `PTQ1_0` / `PQ2_0`)
 - Image-generation models in formats stable-diffusion.cpp can't read (Apple MLX, NVFP4, …)
 - Diffusers-format image-generation models (`model_index.json` + subfolders), general img2img editing
-- Audio, video models other than Wan 2.2 TI2V 5B, and repositories with only `pytorch_model.bin`
+- Audio, video models other than Wan 2.2 TI2V 5B and T2V A14B, and repositories with only `pytorch_model.bin`
 
 These show the reason in search results and the Library, and cannot be downloaded or launched.
 

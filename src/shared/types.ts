@@ -524,6 +524,7 @@ export interface LoadProgress {
 
 export interface ServerStatus {
   video?: boolean
+  videoFamily?: string
   state: ServerState
   engine?: EngineId
   progress?: LoadProgress
