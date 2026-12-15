@@ -457,6 +457,8 @@ export interface TranslationStatus {
   available: boolean
   enabled: boolean
   /** 選んでいる翻訳モデル */
+  localLabel?: string
+  missingTemplate?: boolean
   modelId: TranslationModelId
   /** 選んでいる翻訳モデルの状態 */
   model: 'missing' | 'downloading' | 'ready'
@@ -678,6 +680,7 @@ export interface Api {
     /** 有効化するとモデルを取得して翻訳サーバーを起動する。無効化で停止 */
     setEnabled(on: boolean): Promise<TranslationStatus>
     /** 翻訳モデルを切り替える。有効なら新しいモデルを取得・起動し直す */
+    chooseFile(): Promise<TranslationStatus | null>
     setModel(id: TranslationModelId): Promise<TranslationStatus>
     run(text: string): Promise<string>
     onStatus(cb: (s: TranslationStatus) => void): Unsubscribe

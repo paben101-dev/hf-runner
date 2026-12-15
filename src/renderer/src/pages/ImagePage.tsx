@@ -5,7 +5,7 @@ import { DIFFUSION_FAMILY_LABEL, familyDefaults, FLUX3_FLOW_SHIFT, FLUX3_REFEREN
 import { formatBytes } from '@shared/format'
 import { quantLabel } from '@shared/quant'
 import { needsTranslation } from '@shared/text'
-import { TRANSLATION_MODELS, translationModel, type TranslationModelId } from '@shared/translation'
+import { compatiblePromptModel, isLocalPrompt, TRANSLATION_MODELS, translationModel, type TranslationModelId } from '@shared/translation'
 import { getLang, L } from '@shared/i18n'
 import { fileToDataUrl } from '../imageInput'
 import { api, errMsg } from '../api'
@@ -175,9 +175,17 @@ export function ImagePage() {
     }
   }
   const trModel = translationModel(tr?.modelId)
-  const changeTranslationModel = async (id: TranslationModelId) => {
+  const local = isLocalPrompt(tr?.modelId)
+  const localModels = app.library.filter((m) => compatiblePromptModel(m) &&
+    !TRANSLATION_MODELS.some((builtin) => builtin.repo === m.repoId && builtin.entryKey === m.entryKey))
+  const localNote = L(
+    'プロンプト専用。テキストエンコーダーは変更されません。指示調整済みの GGUF を推奨します。互換性とメモリ使用量にご注意ください。',
+    'Prompts only. The diffusion text encoder stays unchanged. Use an instruction-tuned GGUF. Chat support and RAM requirements vary.',
+  )
+  const changeTranslationModel = async (id?: TranslationModelId) => {
     try {
-      await api.translate.setModel(id)
+      if (id) await api.translate.setModel(id)
+      else if (!(await api.translate.chooseFile())) return
       setTranslated(null)
     } catch (e) {
       app.toast(errMsg(e), 'error')
@@ -395,7 +403,7 @@ export function ImagePage() {
                     tr?.available
                       ? L(
                           '右で選んだ翻訳モデルを取得して CPU で常駐させ、英語以外 (日本語・中国語・韓国語・フランス語など) のプロンプトを生成時に英語へ変換します。英語の文字だけで書いた文は英語とみなして自動では翻訳しません (「英訳を確認」で翻訳できます)',
-                          'Downloads the translation model selected on the right, keeps it running on the CPU, and translates prompts in other languages (Japanese, Chinese, Korean, French, …) into English when you generate. Text written only with English letters is treated as English and not translated automatically (use "Preview translation" to translate it)',
+                          'Loads the selected translation model, keeps it running on the CPU, and translates prompts in other languages (Japanese, Chinese, Korean, French, …) into English when you generate. Text written only with English letters is treated as English and not translated automatically (use "Preview translation" to translate it)',
                         )
                       : L('llama.cpp ランタイムが必要です', 'Requires the llama.cpp runtime')
                   }
@@ -405,11 +413,11 @@ export function ImagePage() {
                 </label>
                 <select
                   className="translate-model"
-                  value={trModel.id}
+                  value={tr?.modelId ?? trModel.id}
                   onChange={(e) => changeTranslationModel(e.target.value as TranslationModelId)}
                   // 翻訳中に切り替えると翻訳サーバーが止まって失敗するので、終わるまで待たせる
-                  disabled={!tr?.available || generating || translating}
-                  title={trModel.note()}
+                  disabled={!tr || generating || translating}
+                  title={local ? localNote : trModel.note()}
                   aria-label={L('翻訳モデル', 'Translation model')}
                 >
                   {TRANSLATION_MODELS.map((m) => (
@@ -417,7 +425,16 @@ export function ImagePage() {
                       {m.label} ({formatBytes(m.bytes)})
                     </option>
                   ))}
+                  {localModels.map((m) => (
+                    <option key={m.id} value={`library:${m.id}`}>{m.mainFile} ({formatBytes(m.totalSize)})</option>
+                  ))}
+                  {local && tr && !localModels.some((m) => `library:${m.id}` === tr.modelId) && (
+                    <option value={tr.modelId}>{tr.localLabel ?? L('利用できないモデル', 'Unavailable local model')}</option>
+                  )}
                 </select>
+                <button type="button" className="ghost small" disabled={!tr || generating || translating} onClick={() => changeTranslationModel()}>
+                  {L('GGUF を選択…', 'Browse GGUF…')}
+                </button>
                 {tr && !tr.available && (
                   <span className="small warn-text">
                     {L('llama.cpp が未インストールのため使えません →', 'Unavailable because llama.cpp is not installed →')}{' '}
@@ -440,7 +457,11 @@ export function ImagePage() {
                 )}
                 {tr?.error && <span className="small err">{tr.error}</span>}
               </div>
-              {translateOn && <div className="small muted">{L(`翻訳モデル: ${trModel.label} — ${trModel.note()}`, `Translation model: ${trModel.label} — ${trModel.note()}`)}</div>}
+              {local && <div className="small warn-text">
+                {tr?.missingTemplate && L('チャットテンプレートがありません。', 'No chat template detected. ')}
+                {localNote}
+              </div>}
+              {translateOn && !local && <div className="small muted">{L(`翻訳モデル: ${trModel.label} — ${trModel.note()}`, `Translation model: ${trModel.label} — ${trModel.note()}`)}</div>}
               {translated && (translated.prompt || translated.negative) && (
                 <div className="notice small stack">
                   {translated.prompt && (

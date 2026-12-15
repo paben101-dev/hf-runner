@@ -1,6 +1,9 @@
 import { L } from './i18n'
+import type { LibraryModel } from './types'
+import { standaloneBlock } from './quant'
 
-export type TranslationModelId = 'qwen3-4b' | 'qwen3-1.7b'
+export type LocalPromptId = `library:${string}` | `file:${string}`
+export type TranslationModelId = LocalPromptId | 'qwen3-4b' | 'qwen3-1.7b'
 
 /** プロンプト翻訳に使えるモデル (llama.cpp で CPU 常駐させる GGUF)。どちらも Apache-2.0 */
 export interface TranslationModel {
@@ -42,3 +45,16 @@ export const DEFAULT_TRANSLATION_MODEL: TranslationModelId = 'qwen3-4b'
 /** 設定の値からモデルを引く (不明な値・古い設定は既定) */
 export const translationModel = (id: string | undefined): TranslationModel =>
   TRANSLATION_MODELS.find((m) => m.id === id) ?? TRANSLATION_MODELS.find((m) => m.id === DEFAULT_TRANSLATION_MODEL)!
+
+
+export function isLocalPrompt(id?: string): id is LocalPromptId {
+  return typeof id === 'string' && /^(library|file):.+/.test(id)
+}
+
+export function compatiblePromptModel(model: LibraryModel): boolean {
+  const h = model.header
+  return model.format === 'gguf' && !!h?.architecture && h.tensorCount > 0 && !h.diffusion &&
+    !standaloneBlock(model.displayName, h) && !/bert|clip|^t5|^whisper/i.test(h.architecture) &&
+    (h.metadata['general.type'] ?? 'model') === 'model' && h.metadata['tokenizer.ggml.model'] !== 'none' &&
+    h.metadata['general.pooling_type'] === undefined && h.metadata[h.architecture + '.pooling_type'] === undefined
+}
