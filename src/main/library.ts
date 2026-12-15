@@ -217,6 +217,21 @@ export class LibraryManager extends EventEmitter {
     if (m) shell.showItemInFolder(path.join(m.dir, m.mainFile))
   }
 
+  /** Inspect a user-selected file without copying or registering it in the library. */
+  async inspectPromptFile(file: string): Promise<LibraryModel | undefined> {
+    if (!path.isAbsolute(file) || !/\.gguf$/i.test(file)) return
+    const stat = await fsp.stat(file).catch(() => null)
+    if (!stat?.isFile()) return
+    const name = path.basename(file)
+    const header = await this.ggufHeader(file)
+    if (!header || Number(header.metadata['split.no'] ?? 0) !== 0) return
+    return {
+      id: 'file:' + file, repoId: localRepo(), entryKey: name, displayName: name, format: 'gguf',
+      quant: header.fileTypeName ?? '', dir: path.dirname(file), mainFile: name, files: [name],
+      totalSize: stat.size, downloadedAt: stat.mtime.toISOString(), header, hfMeta: null, paramsB: null, vision: false,
+    }
+  }
+
   private async ggufHeader(abs: string): Promise<ModelHeaderInfo | null> {
     const st = await fsp.stat(abs).catch(() => null)
     if (!st) return null

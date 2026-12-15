@@ -247,7 +247,7 @@ pre.code { background: #0b0e12; border: 1px solid var(--border); border-radius: 
 /* 部品のダウンロード進捗 (モデル本体の進捗と同じバー) */
 .component-job { display: flex; flex-direction: column; gap: 2px; max-width: 680px; }
 .translate-row label.check.disabled { opacity: 0.5; cursor: not-allowed; }
-.translate-row select.translate-model { width: auto; }
+.translate-row select.translate-model { width: auto; max-width: min(100%, 28rem); }
 .translate-progress { display: inline-flex; flex-direction: column; gap: 3px; min-width: 220px; }
 .gen-preview { display: flex; flex-direction: column; gap: 8px; }
 .gen-preview img { max-width: 100%; max-height: 70vh; border-radius: 10px; border: 1px solid var(--border); background: #000; align-self: flex-start; }

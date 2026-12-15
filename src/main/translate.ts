@@ -2,7 +2,7 @@ import { EventEmitter } from 'node:events'
 import type { LibraryModel, TranslationStatus } from '@shared/types'
 import { downloadJobId } from '@shared/jobs'
 import { L } from '@shared/i18n'
-import { TRANSLATION_MODELS, translationModel, type TranslationModel, type TranslationModelId } from '@shared/translation'
+import { compatiblePromptModel, isLocalPrompt, type LocalPromptId, TRANSLATION_MODELS, translationModel, type TranslationModel, type TranslationModelId } from '@shared/translation'
 import type { DownloadManager } from './downloads'
 import type { HfClient } from './hf'
 import type { LibraryManager } from './library'
@@ -10,7 +10,9 @@ import type { RuntimeManager } from './runtime'
 import type { ServerManager } from './server'
 import type { SettingsStore } from './settings'
 
-const jobIdOf = (m: TranslationModel) => downloadJobId(m.repo, m.entryKey)
+type Selection = TranslationModel | { id: LocalPromptId }
+const jobIdOf = (m: Selection) => 'repo' in m ? downloadJobId(m.repo, m.entryKey) : undefined
+const unavailable = () => L('対応する GGUF 言語モデルを選び直してください', 'Local model missing or incompatible. Choose a standalone GGUF language model or a built-in model.')
 
 // 翻訳元は英語以外のどの言語でもよい (日本語・中国語・韓国語・欧州の言語など)。アプリは英語以外の文字を含むものだけを渡すが、
 // 「英訳を確認」からは英語の文字だけの文も来るので、英語ならそのまま返させる (重み指定 (word:1.2) などを崩さないため)
@@ -27,7 +29,7 @@ const SYSTEM_PROMPT = [
  */
 export class TranslationManager extends EventEmitter {
   /** 進行中の準備 (モデル取得 + サーバー起動)。無効化・モデルの切り替えで abort して取りやめる */
-  private preparing: { promise: Promise<void>; abort: AbortController; jobId: string } | null = null
+  private preparing: { promise: Promise<void>; abort: AbortController; jobId?: string } | null = null
   /** 直近の準備で起動した翻訳モデルの ID (起動済みならこれで準備を省く) */
   private modelId: string | null = null
   private error: string | undefined
@@ -61,11 +63,19 @@ export class TranslationManager extends EventEmitter {
   }
 
   /** 設定で選んでいる翻訳モデル */
-  private selected(): TranslationModel {
-    return translationModel(this.deps.settings.get().translationModel)
+  private selected(): Selection {
+    const id = this.deps.settings.get().translationModel
+    return isLocalPrompt(id) ? { id } : translationModel(id)
   }
 
-  private async findModel(m: TranslationModel): Promise<LibraryModel | undefined> {
+  private async findModel(m: Selection): Promise<LibraryModel | undefined> {
+    if (!('repo' in m)) {
+      const model = m.id.startsWith('file:')
+        ? await this.deps.library.inspectPromptFile(m.id.slice(5))
+        : await this.deps.library.get(m.id.slice(8))
+      if (!model || !compatiblePromptModel(model)) return
+      return { ...model, mmprojFile: undefined, vision: false }
+    }
     return (await this.deps.library.list()).find((x) => x.repoId === m.repo && x.entryKey === m.entryKey)
   }
 
@@ -74,15 +84,18 @@ export class TranslationManager extends EventEmitter {
     const available = (await this.deps.runtime.getInfo()).installed
     const job = this.deps.downloads.list().find((j) => j.id === jobIdOf(m))
     const downloading = job && (job.status === 'downloading' || job.status === 'queued')
-    const model: TranslationStatus['model'] = downloading ? 'downloading' : (await this.findModel(m)) ? 'ready' : 'missing'
+    const found = downloading ? undefined : await this.findModel(m)
+    const model: TranslationStatus['model'] = downloading ? 'downloading' : found ? 'ready' : 'missing'
     return {
       available,
       enabled: this.deps.settings.get().promptTranslation,
       modelId: m.id,
+      localLabel: found?.displayName,
+      missingTemplate: found && !found.header?.hasChatTemplate,
       model,
       server: this.deps.helper.getStatus().state,
       progress: downloading ? { doneBytes: job.doneBytes, totalBytes: job.totalBytes } : undefined,
-      error: this.error ?? (job?.status === 'error' ? job.error : undefined),
+      error: this.error ?? (!('repo' in m) && !found ? unavailable() : job?.status === 'error' ? job.error : undefined),
     }
   }
 
@@ -100,8 +113,20 @@ export class TranslationManager extends EventEmitter {
 
   /** 翻訳モデルを切り替える。有効なら、前のモデルの準備を取りやめて新しいモデルを取得・起動する */
   async setModel(id: TranslationModelId): Promise<TranslationStatus> {
-    if (!TRANSLATION_MODELS.some((m) => m.id === id)) throw new Error(L(`不明な翻訳モデルです: ${id}`, `Unknown translation model: ${id}`))
-    if (this.deps.settings.get().translationModel !== id) {
+    if (isLocalPrompt(id) && id.startsWith('library:')) {
+      if (!(await this.findModel({ id }))) throw new Error(unavailable())
+    } else if (!TRANSLATION_MODELS.some((m) => m.id === id)) throw new Error(L(`不明な翻訳モデルです: ${id}`, `Unknown translation model: ${id}`))
+    return this.switchModel(id)
+  }
+
+  async chooseFile(file: string): Promise<TranslationStatus> {
+    const id: LocalPromptId = `file:${file}`
+    if (!(await this.findModel({ id }))) throw new Error(unavailable())
+    return this.switchModel(id)
+  }
+
+  private async switchModel(id: TranslationModelId): Promise<TranslationStatus> {
+    if (this.deps.settings.get().translationModel !== id || this.error) {
       this.deps.settings.update({ translationModel: id })
       this.error = undefined
       this.cancelPreparing()
@@ -134,7 +159,7 @@ export class TranslationManager extends EventEmitter {
   private cancelPreparing(): void {
     if (!this.preparing) return
     this.preparing.abort.abort()
-    this.deps.downloads.cancel(this.preparing.jobId)
+    if (this.preparing.jobId) this.deps.downloads.cancel(this.preparing.jobId)
   }
 
   /** 選んでいるモデルが無ければダウンロードし、翻訳サーバーが動いていなければ起動する */
@@ -150,11 +175,12 @@ export class TranslationManager extends EventEmitter {
     return promise
   }
 
-  private async doPrepare(m: TranslationModel, signal: AbortSignal): Promise<void> {
+  private async doPrepare(m: Selection, signal: AbortSignal): Promise<void> {
     let changed = false
     try {
       let model = await this.findModel(m)
       if (!model) {
+        if (!('repo' in m)) throw new Error(unavailable())
         model = await this.downloadModel(m, signal)
         changed = true
       }

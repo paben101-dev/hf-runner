@@ -93,6 +93,7 @@ const api: Api = {
   translate: {
     status: () => invoke('translate:status'),
     setEnabled: (on) => invoke('translate:setEnabled', on),
+    chooseFile: () => invoke('translate:chooseFile'),
     setModel: (id) => invoke('translate:setModel', id),
     run: (text) => invoke('translate:run', text),
     onStatus: (cb) => on('translate:status', cb),

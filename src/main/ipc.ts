@@ -197,6 +197,11 @@ export function registerIpc(ctx: IpcContext): void {
   // プロンプト翻訳
   ipcMain.handle('translate:status', () => translation.getStatus())
   ipcMain.handle('translate:setEnabled', (_e, on: boolean) => translation.setEnabled(on))
+  ipcMain.handle('translate:chooseFile', async () => {
+    const result = await dialog.showOpenDialog({ properties: ['openFile'], filters: [{ name: 'GGUF', extensions: ['gguf'] }] })
+    if (result.canceled || !result.filePaths[0]) return null
+    return translation.chooseFile(result.filePaths[0])
+  })
   ipcMain.handle('translate:setModel', (_e, id: TranslationModelId) => translation.setModel(id))
   ipcMain.handle('translate:run', (_e, text: string) => translation.translate(text))
   translation.on('status', (s) => send('translate:status', s))

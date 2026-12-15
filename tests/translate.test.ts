@@ -68,3 +68,57 @@ describe('translation model setting', () => {
     expect(new SettingsStore().get().translationModel).toBe('qwen3-4b')
   })
 })
+
+describe('local prompt models', () => {
+  const setup = async () => {
+    const { TranslationManager } = await import('../src/main/translate')
+    const settings = new SettingsStore()
+    settings.update({ promptTranslation: false, translationModel: DEFAULT_TRANSLATION_MODEL })
+    const model = {
+      id: 'tune', displayName: 'My fine-tune', format: 'gguf', vision: true, mmprojFile: 'projector.gguf',
+      header: { architecture: 'llama', tensorCount: 12, metadata: {}, hasChatTemplate: false },
+    }
+    const library = { get: vi.fn().mockResolvedValue(model), inspectPromptFile: vi.fn().mockResolvedValue(model), list: async () => [] }
+    const helper = { on: vi.fn(), getStatus: () => ({ state: 'idle' }), start: vi.fn(), stop: vi.fn() }
+    const downloads = { on: vi.fn(), list: () => [], start: vi.fn() }
+    const deps = { settings, library, helper, downloads, runtime: { getInfo: async () => ({ installed: true }) } }
+    const manager = new TranslationManager(deps as unknown as ConstructorParameters<typeof TranslationManager>[0])
+    return { manager, helper, downloads, library, model }
+  }
+
+  it('loads a fine-tune as a text-only CPU helper without downloading', async () => {
+    const { manager, helper, downloads } = await setup()
+    expect(await manager.setModel('library:tune')).toMatchObject({ missingTemplate: true, model: 'ready' })
+    await manager.prepare()
+    expect(helper.start).toHaveBeenCalledWith(expect.objectContaining({ vision: false, mmprojFile: undefined }), expect.objectContaining({ gpuLayers: 0 }))
+    expect(downloads.start).not.toHaveBeenCalled()
+    expect(new SettingsStore().get().translationModel).toBe('library:tune')
+  })
+
+  it('keeps the manual path and reports a moved file without downloading a replacement', async () => {
+    const { manager, library, downloads } = await setup()
+    await manager.chooseFile('/tmp/custom.gguf')
+    expect(new SettingsStore().get().translationModel).toBe('file:/tmp/custom.gguf')
+    library.inspectPromptFile.mockResolvedValue(undefined)
+    await expect(manager.prepare()).rejects.toThrow()
+    expect(await manager.getStatus()).toMatchObject({ model: 'missing', error: expect.any(String) })
+    expect(downloads.start).not.toHaveBeenCalled()
+  })
+
+  it('rejects a non-language file before switching or stopping the helper', async () => {
+    const { manager, model, helper } = await setup()
+    model.header.architecture = 'clip'
+    await expect(manager.chooseFile('/tmp/clip.gguf')).rejects.toThrow()
+    expect(helper.stop).not.toHaveBeenCalled()
+    expect(new SettingsStore().get().translationModel).toBe(DEFAULT_TRANSLATION_MODEL)
+  })
+
+  it('exposes load failures and clears the error when switching back', async () => {
+    const { manager, helper } = await setup()
+    await manager.setModel('library:tune')
+    helper.start.mockRejectedValue(new Error('unsupported architecture'))
+    await expect(manager.prepare()).rejects.toThrow('unsupported architecture')
+    expect((await manager.getStatus()).error).toBe('unsupported architecture')
+    expect((await manager.setModel('qwen3-1.7b')).error).toBeUndefined()
+  })
+})
