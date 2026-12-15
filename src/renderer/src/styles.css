@@ -266,3 +266,9 @@ pre.code { background: #0b0e12; border: 1px solid var(--border); border-radius: 
 .load-progress .progress { height: 8px; }
 .load-pct { font-weight: 700; color: var(--text); font-variant-numeric: tabular-nums; min-width: 38px; }
 .chat-loading { background: var(--panel); border: 1px solid var(--border); border-radius: var(--radius); padding: 10px 14px; }
+
+.image-loras { min-width: 0; margin: 0; border: 1px solid var(--border); border-radius: 8px; padding: 8px 12px; }
+.image-loras .row { flex-wrap: wrap; }
+.image-loras .lora-name { flex: 1 1 12rem; min-width: 0; overflow-wrap: anywhere; }
+.image-loras input[type="range"] { width: 8rem; }
+.image-loras output { min-width: 5ch; font-variant-numeric: tabular-nums; }

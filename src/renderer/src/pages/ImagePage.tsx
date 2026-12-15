@@ -11,6 +11,7 @@ import { api, errMsg } from '../api'
 import { ComponentsLine, LaunchButton } from './LibraryPage'
 import { Section, useApp } from '../App'
 import { LoadProgressView } from '../components/LoadProgress'
+import { ImageLoras, useImageLoras } from '../components/ImageLoras'
 import { ProgressBar } from '../components/ProgressBar'
 
 /** 生成画像の URL。メインプロセスの hfimg:// プロトコルが images/ の中のファイルだけを配信する */
@@ -81,6 +82,7 @@ export function ImagePage() {
   const diffusionModels = useMemo(() => app.library.filter((m) => m.format === 'diffusion'), [app.library])
   // 起動中のモデルのテキストエンコーダーが CLIP (SD1.x / SD2.x / SDXL) なら英語プロンプト向け
   const running = useMemo(() => app.library.find((m) => m.id === s.modelId), [app.library, s.modelId])
+  const loras = useImageLoras(ready ? s.modelId : undefined)
   const family = running?.header?.diffusion?.family ?? 'unet'
   const clipOnly = ready && ['unet', 'sd1', 'sd2', 'sdxl'].includes(family)
   // 系統が変わったら、その系統の推奨値 (FLUX schnell は 4 ステップ / CFG 1 など) をパラメータに入れる
@@ -137,11 +139,11 @@ export function ImagePage() {
   const generate = async () => {
     if (!ready || generating || !params.prompt.trim()) return
     try {
-      let used = params
+      let used = { ...params, loras: loras.items }
       if (translateOn && nonEnglish) {
         setTranslating(true)
         try {
-          used = { ...params, ...(await translateBoth()) }
+          used = { ...used, ...(await translateBoth()) }
         } finally {
           setTranslating(false)
         }
@@ -174,7 +176,9 @@ export function ImagePage() {
   }
   const useParams = (img: GeneratedImage) => {
     if (!img.params.prompt && !img.params.width) return
-    setParams(img.params)
+    const { loras: saved, ...rest } = img.params
+    setParams(rest)
+    loras.update(saved ?? [])
   }
 
   const preset = IMAGE_SIZE_PRESETS.find((p) => p.width === params.width && p.height === params.height)
@@ -376,6 +380,7 @@ export function ImagePage() {
                   disabled={generating}
                 />
               </label>
+              {ready && <ImageLoras {...loras} family={family} disabled={generating || translating} />}
               <div className="row gap">
                 <label className="inline">
                   {L('サイズ', 'Size')}

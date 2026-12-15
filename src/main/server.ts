@@ -81,6 +81,7 @@ export class ServerManager extends EventEmitter {
       sd: SdRuntimeManager
       components?: ComponentManager
       getSettings: () => Settings
+      loraDir?: string
       historyPath: string
       /** 補助サーバー (翻訳モデルなど) 用。設定のポートにこの値を足した所から空きポートを探す */
       portOffset?: number
@@ -113,6 +114,10 @@ export class ServerManager extends EventEmitter {
       engine === 'llamacpp' ? await this.llamaSpec(model, opts, port, ctx, ngl) : engine === 'sdcpp' ? await this.sdSpec(model, port) : await this.pythonSpec(model, opts, port, ctx)
     const modelPath = path.join(model.dir, model.mainFile)
     const { command, args } = buildCommand(custom || DEFAULT_COMMANDS[engine], engine, spec.vars)
+    if (engine === 'sdcpp' && this.deps.loraDir && !args.some(a => /^--lora-model-dir(=|$)/.test(a))) {
+      await fsp.mkdir(this.deps.loraDir, { recursive: true })
+      args.push('--lora-model-dir', this.deps.loraDir)
+    }
     const shown = passedValues(engine, args, ctx, ngl)
 
     if (this.startToken !== token) return this.getStatus()
