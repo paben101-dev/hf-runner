@@ -102,6 +102,10 @@ Install stable-diffusion.cpp, then search with "Image generation" checked (e.g. 
 - Generated images are saved with their parameters; "Use these settings" reuses them
 - **Prompts in other languages work too** — turn on "Translate prompts into English" to download a multilingual model (requires llama.cpp) that translates prompts in Japanese, Chinese, Korean, French and other languages into English each time you generate. Choose the translation model next to the checkbox: **Qwen3-4B-Instruct-2507** (recommended, about 2.3 GB, accurate in many languages) or **Qwen3-1.7B** (lightweight, about 1.0 GB, faster and uses less memory, but makes mistakes in German, Spanish, etc.). Text written only with English letters (e.g. French without accents) is treated as English and not translated automatically; use "Preview translation" to translate and replace it
 
+### Video generation
+
+Open **Video generation → Find Wan 2.2** to try text-to-video or start/end frame conditioning with Wan 2.2 TI2V 5B. See the [setup guide and memory presets](docs/VIDEO_GENERATION.md).
+
 ### 5. Use it from other PCs and apps (server mode)
 
 In "Settings → Server mode", turn on server mode to see:
@@ -138,7 +142,7 @@ print(client.chat.completions.create(model="local", messages=[{"role": "user", "
 - **Custom quantizations** not in official llama.cpp (e.g. PrismML Ternary Bonsai `PTQ1_0` / `PQ2_0`)
 - Image-generation models in formats stable-diffusion.cpp can't read (Apple MLX, NVFP4, …)
 - Diffusers-format image-generation models (`model_index.json` + subfolders), image editing (img2img)
-- Audio, video, and repositories with only `pytorch_model.bin`
+- Audio, video models other than Wan 2.2 TI2V 5B, and repositories with only `pytorch_model.bin`
 
 These show the reason in search results and the Library, and cannot be downloaded or launched.
 

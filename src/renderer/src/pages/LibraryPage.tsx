@@ -1,3 +1,4 @@
+import { WAN } from '@shared/video'
 import { useMemo, useState } from 'react'
 import type { DownloadJob, LibraryModel, Precision } from '@shared/types'
 import { COMPONENT_ROLE_LABEL, DIFFUSION_FAMILY_LABEL } from '@shared/diffusion'
@@ -22,7 +23,7 @@ export function LibraryPage() {
     setBusyId(m.id)
     try {
       await api.server.start({ modelId: m.id, precision, trustRemoteCode })
-      app.setPage(m.format === 'diffusion' ? 'image' : 'chat')
+      app.setPage(m.header?.diffusion?.family === WAN ? 'video' : m.format === 'diffusion' ? 'image' : 'chat')
     } catch (e) {
       app.toast(errMsg(e), 'error')
     } finally {

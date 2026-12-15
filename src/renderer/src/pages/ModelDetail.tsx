@@ -1,3 +1,4 @@
+import { WAN, WAN_REPO } from '@shared/video'
 import { useEffect, useMemo, useState } from 'react'
 import type { DownloadJob, FitResult, HFModelConfig, HFModelInfo, HFModelSummary, ModelEntry, ModelHeaderInfo, Precision, RepoFilesResult, ServerStartOptions } from '@shared/types'
 import { downloadJobId } from '@shared/jobs'
@@ -58,7 +59,7 @@ export function ModelDetail({ repoId, onOpenRepo }: { repoId: string; onOpenRepo
         const tasks: Promise<unknown>[] = []
         // 種類が言語モデルと分かっているリポジトリ (pipeline が text-generation など) はヘッダを読みに行かない。
         // 画像生成系か種類不明なら、全ファイルをヘッダだけ読んで判定する (同時 4 件まで。部品の要否はファイルごとに違いうる)
-        const textRepo = !!i?.pipelineTag && !isImageGenRepo(i)
+        const textRepo = !!i?.pipelineTag && !isImageGenRepo(i) && !/^(text|image)-to-video$/.test(i.pipelineTag) && repoId !== WAN_REPO
         if (textRepo) setDiffChecks(new Map())
         else if (f.diffusionEntries.length > 0) {
           tasks.push(
@@ -121,7 +122,8 @@ export function ModelDetail({ repoId, onOpenRepo }: { repoId: string; onOpenRepo
   const hfUrl = `https://huggingface.co/${repoId}`
   const needsToken = !!info?.gated && !app.settings?.hfToken
   // 画像生成系のリポジトリ (pipeline が text-to-image など、または GGUF ヘッダ / ファイルの中身が拡散モデル) は、GGUF も含めて画像生成モデルとして扱う
-  const byPipeline = isImageGenRepo(info)
+  const isWan = repoId === WAN_REPO || header?.diffusion?.family === WAN || [...(diffChecks?.values() ?? [])].some(d => d?.family === WAN)
+  const byPipeline = repoId === WAN_REPO || isImageGenRepo(info)
   const isImageGen = byPipeline || !!header?.diffusion || (!!diffChecks && [...diffChecks.values()].some((v) => v !== null))
   const diffusionEntries = useMemo(() => {
     if (!files) return []
@@ -197,10 +199,10 @@ export function ModelDetail({ repoId, onOpenRepo }: { repoId: string; onOpenRepo
       {diffusionEntries.length > 0 && (
         <>
           <h3 className="sub-head">
-            <span className="tag img">{L('画像生成', 'Image generation')}</span> {L('stable-diffusion.cpp で実行', 'Runs with stable-diffusion.cpp')}
+            <span className="tag img">{isWan ? L('動画生成', 'Video generation') : L('画像生成', 'Image generation')}</span> {L('stable-diffusion.cpp で実行', 'Runs with stable-diffusion.cpp')}
           </h3>
           <p className="muted small">
-            {L(
+            {isWan ? L('Wan 2.2 TI2V 5B は UMT5-XXL と Wan 2.2 VAE を使用します。', 'For Wan 2.2 TI2V 5B, choose Q4_K_M and include UMT5-XXL and Wan 2.2 VAE.') : L(
               '画像生成(拡散)モデルです。Stable Diffusion 1.x / SDXL の 1 ファイル版はそのまま、FLUX / Qwen-Image / SD3 のように本体だけのファイルは必要な部品(テキストエンコーダー・VAE)を自動で一緒に取得します。',
               'An image generation (diffusion) model. Single-file Stable Diffusion 1.x / SDXL models run as is; model-only files such as FLUX / Qwen-Image / SD3 automatically get the required components (text encoder, VAE) as well.',
             )}
@@ -356,7 +358,7 @@ function useEntryState(repoId: string, entry: ModelEntry) {
     setBusy(true)
     try {
       await api.server.start({ modelId: owned.id, ...opts })
-      app.setPage(owned.format === 'diffusion' ? 'image' : 'chat')
+      app.setPage(owned.header?.diffusion?.family === WAN ? 'video' : owned.format === 'diffusion' ? 'image' : 'chat')
     } catch (e) {
       app.toast(errMsg(e), 'error')
     } finally {

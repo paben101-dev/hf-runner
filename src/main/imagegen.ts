@@ -52,7 +52,7 @@ export class ImageGenManager extends EventEmitter {
   /** 起動中の sd-server。画像生成モデルが起動していなければ null */
   private sdServer(): { port: number; modelName?: string } | null {
     const s = this.deps.server.getStatus()
-    if (s.state !== 'running' || s.engine !== 'sdcpp' || !s.port) return null
+    if (s.video || s.state !== 'running' || s.engine !== 'sdcpp' || !s.port) return null
     return { port: s.port, modelName: s.modelName }
   }
 

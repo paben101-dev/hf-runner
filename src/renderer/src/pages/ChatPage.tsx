@@ -63,7 +63,7 @@ export function ChatPage() {
   const bottomRef = useRef<HTMLDivElement>(null)
   const fileRef = useRef<HTMLInputElement>(null)
   const s = app.server
-  const ready = s.state === 'running' && s.port
+  const ready = !s.video && s.state === 'running' && s.port
   const vision = !!ready && !!s.vision
 
   useEffect(() => {
@@ -245,6 +245,8 @@ export function ChatPage() {
                 {vision && L(' · 画像入力可', ' · Image input')}
               </span>
             </>
+          ) : s.video && s.state === 'running' ? (
+            <a onClick={() => app.setPage('video')}>{L('動画生成を開く', 'Open video generation')}</a>
           ) : s.state === 'starting' ? (
             <>
               <span className="status-dot warn" /> {L(`${s.modelName} を読み込み中…`, `Loading ${s.modelName}…`)}

@@ -5,6 +5,9 @@ import type { TranslationModelId } from '@shared/translation'
 import type { ComponentManager } from './components'
 import type { DownloadManager } from './downloads'
 import type { HfClient } from './hf'
+import { copyFile, mkdir } from 'node:fs/promises'
+import type { VideoManager } from './video'
+import type { VideoRequest } from '@shared/video'
 import type { ImageGenManager } from './imagegen'
 import { generateApiKey, type LanServer } from './lan'
 import type { LibraryManager } from './library'
@@ -27,6 +30,7 @@ export interface IpcContext {
   runtime: RuntimeManager
   python: PythonRuntime
   sd: SdRuntimeManager
+  videos: VideoManager
   images: ImageGenManager
   components: ComponentManager
   translation: TranslationManager
@@ -41,7 +45,7 @@ export interface IpcContext {
 }
 
 export function registerIpc(ctx: IpcContext): void {
-  const { getWindow, settings, hf, downloads, runtime, python, sd, images, components, translation, server, helper, library, lan, onSettingsChanged } = ctx
+  const { getWindow, settings, hf, downloads, runtime, python, sd, images, videos, components, translation, server, helper, library, lan, onSettingsChanged } = ctx
   const send = (channel: string, ...args: unknown[]) => {
     const win = getWindow()
     if (win && !win.isDestroyed()) win.webContents.send(channel, ...args)
@@ -181,6 +185,22 @@ export function registerIpc(ctx: IpcContext): void {
   sd.on('progress', (p) => send('sd:progress', p))
 
   // 画像生成
+  ipcMain.handle('video:formats', () => videos.formats())
+  ipcMain.handle('video:generate', (_e, params: VideoRequest) => videos.generate(params, progress => send('video:progress', progress)))
+  ipcMain.handle('video:cancel', () => videos.cancel())
+  ipcMain.handle('video:list', () => videos.list())
+  ipcMain.handle('video:openFolder', async () => {
+    await mkdir(videos.dir, { recursive: true })
+    const error = await shell.openPath(videos.dir)
+    if (error) throw new Error(error)
+  })
+  ipcMain.handle('video:export', async (_e, name: string) => {
+    const source = videos.file(name)
+    const ext = name.split('.').pop()!
+    const dest = await dialog.showSaveDialog({ defaultPath: name, filters: [{ name: ext.toUpperCase(), extensions: [ext] }] })
+    if (!dest.canceled && dest.filePath) await copyFile(source, dest.filePath)
+  })
+
   ipcMain.handle('image:chooseLoras', async () => {
     const result = await dialog.showOpenDialog({ properties: ['openFile', 'multiSelections'], filters: [{ name: 'LoRA', extensions: ['safetensors'] }] })
     if (result.canceled) return []

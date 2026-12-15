@@ -5,6 +5,7 @@ import net from 'node:net'
 import path from 'node:path'
 import { spawn, type ChildProcess } from 'node:child_process'
 import type { EngineId, LibraryModel, LoadProgress, Precision, ServerStartOptions, ServerStatus, Settings } from '@shared/types'
+import { WAN } from '@shared/video'
 import { COMPONENT_ROLE_LABEL, hasComponentCatalog } from '@shared/diffusion'
 import { standaloneBlock } from '@shared/quant'
 import { argValue, assertCommand, buildCommand, DEFAULT_COMMANDS, type CommandVars } from '@shared/command'
@@ -143,6 +144,7 @@ export class ServerManager extends EventEmitter {
       engine: spec.engine,
       progress: this.currentProgress(),
       port,
+      video: model.header?.diffusion?.family === WAN,
       modelId: model.id,
       modelName: model.displayName,
       modelPath,
@@ -301,6 +303,7 @@ export class ServerManager extends EventEmitter {
       for (const [role, file] of Object.entries(parts)) components.push(`--${role}`, file)
       // ドキュメント推奨: DiT 系は flash attention と euler、重みは RAM に置いて必要時に GPU へ (VRAM 節約)
       recommended.push('--diffusion-fa', '--sampling-method', 'euler', '--offload-to-cpu')
+      if (d.family === WAN) recommended.push('--flow-shift', '5', '--vae-tiling')
       if (d.family === 'qwen_image') recommended.push('--flow-shift', '3')
     }
     const threads = this.deps.getSettings().threads

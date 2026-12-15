@@ -104,6 +104,10 @@ stable-diffusion.cpp を入れて、検索で「画像生成」にチェック�
 - ファイルはアプリデータ内の `loras/` にコピーされ、解除しても元ファイルとコピーは残ります。LoRA 対応の新しい sd-server を使用し、カスタムコマンドで `--lora-model-dir` を指定しないでください。
 - 生成した画像はパラメータ付きで保存され、「この設定を使う」で同じ条件をもう一度使えます
 
+### 動画生成
+
+「動画生成」→「Wan 2.2 を探す」から Wan 2.2 TI2V 5B を選びます。テキストのみ、開始画像、開始・終了画像に対応します。[設定とプリセット（英語）](docs/VIDEO_GENERATION.md)
+
 ### 5. 他の PC やアプリから使う(サーバーモード)
 
 「設定 → サーバーモード」で「同じネットワークの他の PC・スマートフォン・アプリから、起動中のモデルを使えるようにする」にチェックを入れると、次の情報が表示されます。
@@ -140,7 +144,7 @@ print(client.chat.completions.create(model="local", messages=[{"role": "user", "
 - 公式の llama.cpp に無い **独自形式の量子化**(PrismML の Ternary Bonsai `PTQ1_0` / `PQ2_0` など)
 - Apple MLX 用・NVFP4 など、stable-diffusion.cpp が読めない形式の画像生成モデル
 - Diffusers 形式(`model_index.json` + フォルダ分け)の画像生成モデル、画像編集(img2img)
-- 音声、動画、`pytorch_model.bin` だけのリポジトリ
+- 音声、Wan 2.2 TI2V 5B 以外の動画モデル、`pytorch_model.bin` だけのリポジトリ
 
 これらは検索結果やライブラリに理由が表示され、ダウンロード・起動できないようになっています。
 

@@ -1,0 +1,184 @@
+import { useEffect, useState } from 'react'
+import { L } from '@shared/i18n'
+import { VIDEO_PRESETS, WAN, WAN_REPO, type VideoClip, type VideoFormat, type VideoProgress, type VideoRequest } from '@shared/video'
+import { api, errMsg } from '../api'
+import { Section, useApp } from '../App'
+import { ImageLoras, useImageLoras } from '../components/ImageLoras'
+import { ProgressBar } from '../components/ProgressBar'
+import { ComponentsLine, LaunchButton } from './LibraryPage'
+import './video.css'
+
+function Frame({ label, value, update }: { label: string; value?: string; update: (value?: string) => void }) {
+  const app = useApp()
+  return (
+    <div className="video-frame">
+      {value && <img src={value} alt={label} />}
+      <label className="stack">{label}
+        <input type="file" accept="image/png,image/jpeg,image/webp" onChange={e => {
+          const file = e.target.files?.[0]
+          e.target.value = ''
+          if (!file) return
+          if (!/^image\/(png|jpeg|webp)$/.test(file.type) || file.size >= 12 * 1024 ** 2) {
+            app.toast(L('12 MB 未満の画像を選んでください', 'Select a PNG, JPEG or WebP under 12 MB.'), 'error')
+            return
+          }
+          const reader = new FileReader()
+          reader.onload = () => update(String(reader.result))
+          reader.onerror = () => app.toast(L('画像を読み込めません', 'Could not read image'), 'error')
+          reader.readAsDataURL(file)
+        }} />
+      </label>
+      {value && <button type="button" className="ghost small" onClick={() => update()}>{L('解除', 'Remove')}</button>}
+    </div>
+  )
+}
+
+export function VideoPage() {
+  const app = useApp()
+  const s = app.server
+  const ready = s.video && s.state === 'running'
+  const models = app.library.filter(m => m.header?.diffusion?.family === WAN)
+  const [busyId, setBusyId] = useState('')
+  const [retry, setRetry] = useState(0)
+  const [formats, setFormats] = useState<VideoFormat[]>([])
+  const [error, setError] = useState('')
+  const [progress, setProgress] = useState<VideoProgress>()
+  const [clips, setClips] = useState<VideoClip[]>([])
+  const [selected, select] = useState<VideoClip>()
+  const [p, setParams] = useState<VideoRequest>({
+    ...VIDEO_PRESETS[0], prompt: '', negativePrompt: '', cfg: 5, shift: 5, fps: 16, seed: -1, format: 'webm', loras: [],
+  })
+  const patch = (values: Partial<VideoRequest>) => setParams(old => ({ ...old, ...values }))
+  const loras = useImageLoras(ready ? s.modelId : undefined)
+  const report = (err: unknown) => app.toast(errMsg(err), 'error')
+  useEffect(() => {
+    api.video.list().then(list => {
+      setClips(list)
+      select(list[0])
+    }).catch(e => setError(errMsg(e)))
+    return api.video.onProgress(setProgress)
+  }, [])
+  useEffect(() => {
+    setFormats([])
+    setError('')
+    if (!ready) return
+    let live = true
+    api.video.formats().then(list => {
+      if (!live) return
+      setFormats(list)
+      patch({ format: list[0] })
+    }).catch(e => { if (live) setError(errMsg(e)) })
+    return () => { live = false }
+  }, [ready, s.port, s.modelId, retry])
+
+  const generate = async () => {
+    setError('')
+    setProgress({ stage: L('準備中', 'Preparing') })
+    try {
+      const clip = await api.video.generate({ ...p, loras: loras.items })
+      if (clip) {
+        setClips(old => [clip, ...old])
+        select(clip)
+      }
+    } catch (e) {
+      setError(errMsg(e))
+    } finally {
+      setProgress(undefined)
+    }
+  }
+  const number = (key: 'frames' | 'fps' | 'steps' | 'cfg' | 'shift' | 'seed', label: string, min: number, max: number, step = 1) =>
+    <label className="stack small">{label}
+      <input required type="number" min={min} max={max} step={step} value={Number.isFinite(p[key]) ? p[key] : ''}
+        onChange={e => patch({ [key]: e.target.valueAsNumber })} />
+    </label>
+  const url = selected && 'hfimg://videos/' + selected.name
+  return (
+    <div className="page scroll video-page">
+      <Section title={L('動画生成', 'Video generation')} right={<span className="tag">Wan 2.2 TI2V 5B</span>}>
+        {!ready && <>
+          <div className="row gap">
+            <button onClick={() => app.openRepo(WAN_REPO)}>{L('Wan 2.2 を探す', 'Find Wan 2.2')} ↗</button>
+            <span className="muted small">{L('推奨', 'Recommended')} · Q4_K_M GGUF + UMT5-XXL + Wan 2.2 VAE</span>
+          </div>
+          {!app.sd?.installed && <a onClick={() => app.setPage('settings')}>{L('設定で stable-diffusion.cpp をインストール', 'Install stable-diffusion.cpp in Settings')}</a>}
+          {models.map(m => <div className="stack" key={m.id}>
+            <div className="row gap">{m.displayName}
+              <LaunchButton model={m} busy={busyId === m.id} disabled={!app.sd?.installed || !!busyId} onLaunch={async () => {
+                setBusyId(m.id)
+                try { await api.server.start({ modelId: m.id }) } catch (e) { report(e) } finally { setBusyId('') }
+              }} />
+            </div>
+            <ComponentsLine model={m} />
+          </div>)}
+          {s.video && s.state === 'starting' && <ProgressBar value={s.progress?.fraction} max={1} />}
+          {s.video && s.error && <div className="err">{s.error}</div>}
+        </>}
+        {ready && <form className="stack" onSubmit={e => { e.preventDefault(); if (!progress && formats.length) void generate() }}>
+          <div className="muted small">{s.modelName} · Euler · {p.width} × {p.height} · {(p.frames / p.fps || 0).toFixed(2)} s</div>
+          <fieldset className="video-fields" disabled={!!progress}>
+            <label className="stack">{L('プロンプト', 'Prompt')}
+              <textarea rows={3} required value={p.prompt} placeholder={L('被写体、動き、カメラを記述', 'Describe the subject, motion and camera movement')} onChange={e => patch({ prompt: e.target.value })} />
+            </label>
+            <label className="stack">{L('ネガティブプロンプト', 'Negative prompt')}
+              <textarea rows={2} value={p.negativePrompt} onChange={e => patch({ negativePrompt: e.target.value })} />
+            </label>
+            <div className="video-grid">
+              <Frame label={L('開始画像（任意）', 'Start frame (optional)')} value={p.start} update={start => patch(start ? { start } : { start, end: undefined })} />
+              {p.start && <Frame label={L('終了画像（任意）', 'End frame (optional)')} value={p.end} update={end => patch({ end })} />}
+            </div>
+            <div className="video-grid">
+              {VIDEO_PRESETS.map((preset, i) => <button key={preset.width} type="button" aria-pressed={p.width === preset.width}
+                onClick={() => patch({ ...preset, fps: 16 })}>
+                {[L('プレビュー', 'Preview'), L('標準', 'Balanced'), L('高品質（試験的）', 'Quality (experimental)')][i]}
+                <div className="small muted">{preset.width} × {preset.height} · {preset.frames}f</div>
+              </button>)}
+            </div>
+            <div className="video-values">
+              {number('frames', L('フレーム数', 'Frames'), 5, 81, 4)}
+              {number('fps', 'FPS', 1, 60)}
+              {number('steps', L('ステップ', 'Steps'), 1, 100)}
+              {number('cfg', 'CFG', 0, 30, 0.1)}
+              {number('shift', 'Flow shift', 0, 30, 0.1)}
+              {number('seed', L('シード (-1 自動)', 'Seed (-1 random)'), -1, 2147483647)}
+              <label className="stack small">{L('形式', 'Format')}
+                <select value={p.format} onChange={e => patch({ format: e.target.value as VideoFormat })}>
+                  {formats.map(f => <option value={f} key={f}>{f.toUpperCase()}</option>)}
+                </select>
+              </label>
+            </div>
+            {formats.length > 0 && !formats.includes('mp4') && <span className="small muted">{L('MP4 には FFmpeg 対応の sd-server が必要です', 'MP4 requires an FFmpeg-enabled sd-server.')}</span>}
+            <ImageLoras {...loras} family="wan" disabled={!!progress} />
+          </fieldset>
+          {!progress && <button className="primary" disabled={!p.prompt.trim() || !formats.length}>{L('動画を生成', 'Generate video')}</button>}
+        </form>}
+        {progress && <div className="stack" role="status">
+          <div className="row gap">{progress.stage} {progress.total ? `${progress.completed ?? 0} / ${progress.total}` : ''}
+            <button onClick={() => api.video.cancel().catch(report)}>{L('中止', 'Cancel')}</button>
+          </div>
+          <ProgressBar value={progress.completed ?? undefined} max={progress.total ?? undefined} />
+        </div>}
+        {error && <div className="err pre" role="alert">{error}</div>}
+        {ready && error && !formats.length && <button onClick={() => setRetry(n => n + 1)}>{L('再試行', 'Retry connection')}</button>}
+      </Section>
+      <Section title={L('動画ギャラリー', 'Video gallery')} right={<button onClick={() => api.video.openFolder().catch(report)}>{L('フォルダーを開く', 'Open folder')}</button>}>
+        {!selected ? <span className="muted">{L('生成した動画がここに表示されます', 'Your generated clips will appear here.')}</span> : <>
+          <select aria-label={L('動画', 'Clip')} value={selected.name} onChange={e => select(clips.find(c => c.name === e.target.value))}>
+            {clips.map(c => <option value={c.name} key={c.name}>{new Date(Number(c.name.slice(0, 13))).toLocaleString()} · {c.params.prompt.slice(0, 70)}</option>)}
+          </select>
+          {selected.params.format === 'webp' ? <img className="video-player" src={url} alt={selected.params.prompt} /> :
+            <video className="video-player" src={url} controls loop playsInline
+              onError={() => report(L('再生できません。保存した動画を外部プレーヤーで開いてください。', 'Playback failed. Open the saved clip in an external player.'))} />}
+          <div className="row gap">
+            <button onClick={() => api.video.export(selected.name).catch(report)}>{L('保存', 'Export')} {selected.params.format.toUpperCase()}</button>
+            {ready && <button disabled={!!progress || !formats.length} onClick={() => {
+              setParams({ ...selected.params, format: formats.includes(selected.params.format) ? selected.params.format : formats[0] })
+              loras.update(selected.params.loras)
+            }}>{L('設定を再利用', 'Reuse settings')}</button>}
+            <span className="muted small">Seed {selected.params.seed} · {selected.params.frames}f · {selected.params.fps} FPS</span>
+          </div>
+          {selected.inputs > 0 && <span className="muted small">{L('入力画像は再選択してください', 'Reattach reference images to repeat this clip.')}</span>}
+        </>}
+      </Section>
+    </div>
+  )
+}
