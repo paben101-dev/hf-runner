@@ -13,6 +13,7 @@ For image editing, choose a row that accepts reference images. A checkpoint trai
 | Stable Diffusion 3 and 3.5 | Text | Checkpoint with VAE, plus CLIP-L, CLIP-G and T5-XXL |
 | FLUX.1, including schnell and dev | Text | FLUX.1 VAE, CLIP-L and T5-XXL |
 | FLUX.3 Image Klein and Klein Base | Text and up to 10 optional reference images | FLUX.2 VAE and Qwen3-VL 4B |
+| Z-Image Base and Turbo | Text | FLUX VAE and Qwen3 4B |
 | Qwen-Image and Qwen-Image Edit | Text for generation or one image and an edit instruction for Edit | Qwen-Image VAE and Qwen2.5-VL 7B |
 | Qwen-Image 2.1, including Turbo | Text and one optional reference image | Qwen-Image 2.1 VAE and Qwen3-VL 8B |
 | Qwen-Image 2.1 PE-T2I | Text only | Qwen-Image 2.1 VAE and the Qwen3.5 9B PE-T2I encoder |

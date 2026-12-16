@@ -8,6 +8,7 @@ import { readTensorIndex } from './safetensors'
 function familyOf(value: string): string | undefined {
   const s = value.toLowerCase().replace(/[-_. /]/g, '')
   if (/wan2/.test(s)) return 'wan'
+  if (/zimage/.test(s)) return s.includes('turbo') ? 'z_image_turbo' : 'z_image'
   if (/qwenimage/.test(s)) return 'qwen_image'
   if (/flux[23]/.test(s)) return s.includes('flux3') ? 'flux3' : 'flux2'
   if (/flux/.test(s)) return 'flux'

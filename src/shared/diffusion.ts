@@ -34,7 +34,9 @@ const ARCH_FAMILY: Record<string, string> = {
   lumina2: 'dit',
   hidream: 'dit',
   cosmos: 'dit',
-  z_image: 'dit',
+  z_image: 'z_image',
+  'z-image': 'z_image',
+  zimage: 'z_image',
   pixart: 'dit',
   aura: 'dit',
   auraflow: 'dit',
@@ -107,6 +109,7 @@ export function detectDiffusionByKeys(keys: string[]): DiffusionInfo | null {
   let family: string | null = null
   if (under('emb_in.image') && (under('txt_mode_blocks') || under('single_blocks') || under('single_transformer_blocks'))) family = 'flux3'
   else if (under('patch_embedding') && (under('blocks.0.cross_attn') || under('blocks.0.self_attn'))) family = 'wan'
+  else if (under('all_x_embedder') && under('noise_refiner')) family = 'z_image'
   else if (under('double_blocks') || under('single_blocks')) family = 'flux'
   else if (under('joint_blocks')) family = 'sd3'
   else if (under('transformer_blocks') && under('modulation')) family = 'qwen_image_2.1'
@@ -131,6 +134,10 @@ export function refineFamilyByName(info: DiffusionInfo | null, fileName: string)
   const name = fileName.toLowerCase().replace(/[-_. ]/g, '')
   if (/^wan22(ti2v5b|5bti2v)/.test(name) && !/lora|vace|control|lightning|distill/.test(name) &&
       (!info || ['wan', 'dit', 'unet'].includes(info.family))) return { family: WAN, singleFile: false }
+  const namedZImage = info?.family === 'dit' && /^z[-_]?image(?:[-_.]|$)/i.test(fileName) && !/lora|control/i.test(fileName)
+  if (info && (info.family === 'z_image' || namedZImage)) {
+    return { ...info, family: /turbo/i.test(fileName) ? 'z_image_turbo' : 'z_image' }
+  }
   if (!info) return null
   // Official checkpoints share the filename model.safetensors, so include the repository directory.
   if (info.family === 'flux3' || (info.family === 'flux' && /flux[-_.]?3[-_ .]*(image[-_ .]*)?klein/i.test(fileName))) {
@@ -152,6 +159,8 @@ export const DIFFUSION_FAMILY_LABEL: Record<string, string> = {
   sd1: 'Stable Diffusion 1.x',
   sd2: 'Stable Diffusion 2.x',
   sdxl: 'SDXL',
+  z_image: 'Z-Image',
+  z_image_turbo: 'Z-Image-Turbo',
   sd3: 'Stable Diffusion 3',
   flux: 'FLUX.1',
   flux2: 'FLUX.2',
@@ -321,6 +330,14 @@ const UMT5: ComponentSpec = { role: 't5xxl', options: [
 const QWEN21_VAE: ComponentSpec = { role: 'vae', options: [src('Comfy-Org/Qwen-Image-2.1', 'vae/qwen_image_2.1_vae_bf16.safetensors', 644, 'Qwen-Image 2.1 VAE')] }
 
 /** 系統 → 必要な部品。1 ファイル完結の系統 (sd1 / sdxl) は空 */
+const Z_IMAGE_PARTS: ComponentSpec[] = [
+  FLUX_VAE,
+  { role: 'llm', options: [
+    src('unsloth/Qwen3-4B-Instruct-2507-GGUF', 'Qwen3-4B-Instruct-2507-Q4_K_M.gguf', 2500, 'Qwen3 4B Q4_K_M'),
+    src('Comfy-Org/z_image_turbo', 'split_files/text_encoders/qwen_3_4b.safetensors', 8040, 'Qwen3 4B safetensors'),
+  ] },
+]
+
 export const COMPONENT_CATALOG: Record<string, ComponentSpec[]> = {
   flux3: FLUX3_PARTS,
   flux3_base: FLUX3_PARTS,
@@ -336,6 +353,8 @@ export const COMPONENT_CATALOG: Record<string, ComponentSpec[]> = {
       src('Comfy-Org/Wan_2.2_ComfyUI_Repackaged', 'split_files/vae/wan2.2_vae.safetensors', 1410, 'Wan 2.2 VAE'),
     ] },
   ],
+  z_image: Z_IMAGE_PARTS,
+  z_image_turbo: Z_IMAGE_PARTS,
   flux: [FLUX_VAE, CLIP_L, T5XXL],
   sd3: [
     CLIP_L,
@@ -389,6 +408,8 @@ export const isCatalogComponentPath = (rel: string) => CATALOG_PATHS.has(rel.toL
 /** 系統ごとの生成パラメータの既定値 (stable-diffusion.cpp のドキュメントに準拠) */
 export function familyDefaults(family: string, fileName = ''): { steps: number; cfgScale: number; width: number; height: number } {
   if (isFlux3(family)) return { width: 1024, height: 1024, steps: family === 'flux3' ? 16 : 20, cfgScale: family === 'flux3' ? 1 : 3.5 }
+  if (family === 'z_image_turbo') return { steps: 9, cfgScale: 1, width: 1024, height: 1024 }
+  if (family === 'z_image') return { steps: 20, cfgScale: 4, width: 1024, height: 1024 }
   if (family === 'flux') return /schnell/i.test(fileName) ? { steps: 4, cfgScale: 1, width: 1024, height: 1024 } : { steps: 20, cfgScale: 1, width: 1024, height: 1024 }
   if (family.startsWith('qwen_image_2.1')) return { steps: 20, cfgScale: 6, width: 1024, height: 1024 }
   if (family === 'qwen_image') return { steps: 20, cfgScale: 2.5, width: 1024, height: 1024 }
