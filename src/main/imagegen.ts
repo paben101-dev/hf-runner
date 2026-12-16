@@ -85,18 +85,26 @@ export class ImageGenManager extends EventEmitter {
   async generate(params: ImageGenParams, referenceImage?: string): Promise<ImageGenStatus> {
     if (this.status.state === 'generating') throw new Error(L('別の画像を生成中です', 'Another image is being generated'))
     const { port, modelName } = this.base()
-    if (referenceImage && !this.deps.server.getStatus().referenceImageReady) {
+    const server = this.deps.server.getStatus()
+    const initImage = referenceImage && server.initImageReady
+    const strength = params.denoisingStrength ?? 0.65
+    if (initImage && (!Number.isFinite(strength) || strength < 0 || strength > 1)) {
+      throw new Error(L('強度は 0〜1 で指定してください', 'Denoising strength must be between 0 and 1'))
+    }
+    if (referenceImage && !initImage && !server.referenceImageReady) {
       throw new Error(L('画像入力に対応したモデルを起動してください', 'Load a model with image input enabled'))
     }
     // ランダムシードは自分で決めて記録する (同じ画像を再現できるように)
     const seed = params.seed >= 0 ? Math.floor(params.seed) : Math.floor(Math.random() * 2 ** 31)
     const used: ImageGenParams = { ...params, seed, width: snap8(params.width), height: snap8(params.height) }
+    if (initImage) used.denoisingStrength = strength
+    else delete used.denoisingStrength
     // 二重投入を防ぐため、リクエストを送る前に「生成中」にしておく (送信に失敗したら error に戻す)
     const startedAt = Date.now()
     this.setStatus({ state: 'generating', steps: used.steps, startedAt, elapsedMs: 0 })
     const body = {
       prompt: used.prompt,
-      ...(referenceImage ? { ref_images: [referenceImage] } : {}),
+      ...(initImage ? { init_image: referenceImage, strength } : referenceImage ? { ref_images: [referenceImage] } : {}),
       negative_prompt: used.negativePrompt,
       width: used.width,
       height: used.height,

@@ -85,7 +85,7 @@ export function ImagePage() {
   // 起動中のモデルのテキストエンコーダーが CLIP (SD1.x / SD2.x / SDXL) なら英語プロンプト向け
   const running = useMemo(() => app.library.find((m) => m.id === s.modelId), [app.library, s.modelId])
   const family = running?.header?.diffusion?.family ?? 'unet'
-  const showInput = ready && supportsReferenceImage(family)
+  const showInput = ready && (s.initImageReady || supportsReferenceImage(family))
   const [reference, setReference] = useState<string>()
   const [reading, setReading] = useState(false)
   const picker = useRef<HTMLInputElement>(null)
@@ -325,7 +325,7 @@ export function ImagePage() {
                         if (file) void readImage(file)
                       }}
                     />
-                    <button type="button" className="ghost small" disabled={!s.referenceImageReady || generating || translating || reading} onClick={() => picker.current?.click()}>
+                    <button type="button" className="ghost small" disabled={(!s.initImageReady && !s.referenceImageReady) || generating || translating || reading} onClick={() => picker.current?.click()}>
                       {reference ? L('変更', 'Replace') : L('画像を選択', 'Choose image')}
                     </button>
                     {reference && (
@@ -334,10 +334,18 @@ export function ImagePage() {
                       </button>
                     )}
                   </div>
-                  {!s.referenceImageReady && (
+                  {!s.initImageReady && !s.referenceImageReady && (
                     <span className="small muted">
                       {L('ライブラリで「画像入力を追加」を選び、モデルを再起動してください。', 'Select “Add image input” in the Library, then reload the model.')}
                     </span>
+                  )}
+                  {s.initImageReady && reference && (
+                    <label>
+                      {L('ノイズ除去強度', 'Denoising strength')} · {params.denoisingStrength ?? 0.65}
+                      <input type="range" min={0} max={1} step={0.01} value={params.denoisingStrength ?? 0.65}
+                        disabled={generating || translating} onChange={e => set({ denoisingStrength: Number(e.target.value) })} />
+                      <span className="small muted">{L('低い値ほど元の画像を保ちます。', 'Lower values preserve more of the starting image.')}</span>
+                    </label>
                   )}
                   {reference && <img src={reference} alt={L('入力画像', 'Input image')} style={{ maxWidth: '100%', maxHeight: 160, objectFit: 'contain' }} />}
                 </div>
