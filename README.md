@@ -94,6 +94,8 @@ Click "▶ Launch" in the Library to load the model and switch to Chat. A progre
 
 ### 4. Image generation
 
+For Z-Image text-to-image generation, search for `unsloth/Z-Image-GGUF` (Base) or `leejet/Z-Image-Turbo-GGUF`. Include the Qwen3 4B encoder and FLUX VAE when downloading. Both variants start at 1024 × 1024 with Euler. Base defaults to 20 steps and CFG 4. Turbo defaults to 9 steps and CFG 1. Keep the Turbo checkpoint filename so HF Runner selects its preset. Choose LoRAs trained for the variant you are running.
+
 Install stable-diffusion.cpp, then search with "Image generation" checked (e.g. `stable-diffusion-v1-5`, `FLUX.1-schnell`). After downloading, launch the model on the "Image generation" page, enter a prompt and click "Generate".
 
 - **LoRA adapters** — with an image model running, choose **Add LoRA** to import one or more local `.safetensors` files. Adjust each strength from −2 to 2 (zero skips it), toggle adapters or clear the stack. HF Runner remembers one stack per model and saves it with generated images. Check the base model before generating, since metadata can be missing or inaccurate.
