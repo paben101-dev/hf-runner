@@ -156,6 +156,7 @@ export class ServerManager extends EventEmitter {
       precision: spec.precision,
       buildInfo: spec.buildInfo,
       vision: model.vision,
+      initImageReady: spec.engine === 'sdcpp' && ['z_image', 'z_image_turbo'].includes(model.header?.diffusion?.family ?? ''),
       diffusionFamily: model.header?.diffusion?.family,
       referenceImageReady: spec.engine === 'sdcpp' && (isFlux3(model.header?.diffusion?.family) || args.includes('--llm_vision') || model.header?.diffusion?.family === 'qwen_image_2.1_pe_i2i'),
       logTail: [],

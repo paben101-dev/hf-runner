@@ -91,7 +91,12 @@ export class ImageGenManager extends EventEmitter {
     const refs = Array.isArray(referenceImage) ? referenceImage : referenceImage ? [referenceImage] : []
     const limit = flux3 ? FLUX3_REFERENCE_LIMIT : 1
     if (refs.length > limit) throw new Error(L(`入力画像は最大${limit}枚です`, `Use at most ${limit} reference images`))
-    if (refs.length && !server.referenceImageReady) {
+        const initImage = refs.length > 0 && server.initImageReady
+    const strength = params.denoisingStrength ?? 0.65
+    if (initImage && (!Number.isFinite(strength) || strength < 0 || strength > 1)) {
+      throw new Error(L('強度は 0〜1 で指定してください', 'Denoising strength must be between 0 and 1'))
+    }
+    if (refs.length && !initImage && !server.referenceImageReady) {
       throw new Error(L('画像入力に対応したモデルを起動してください', 'Load a model with image input enabled'))
     }
     // ランダムシードは自分で決めて記録する (同じ画像を再現できるように)
@@ -102,12 +107,14 @@ export class ImageGenManager extends EventEmitter {
     if (flux3) used.flowShift ??= FLUX3_FLOW_SHIFT
     else delete used.flowShift
     if (!flux3 || !refs.length) delete used.imageCfg
+    if (initImage) used.denoisingStrength = strength
+    else delete used.denoisingStrength
     // 二重投入を防ぐため、リクエストを送る前に「生成中」にしておく (送信に失敗したら error に戻す)
     const startedAt = Date.now()
     this.setStatus({ state: 'generating', steps: used.steps, startedAt, elapsedMs: 0 })
     const body = {
       prompt: used.prompt,
-      ...(refs.length ? { ref_images: refs } : {}),
+      ...(initImage ? { init_image: refs[0], strength } : refs.length ? { ref_images: refs } : {}),
       negative_prompt: used.negativePrompt,
       width: used.width,
       height: used.height,

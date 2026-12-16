@@ -21,8 +21,8 @@ it('downloads the optional vision encoder separately from required parts', () =>
 })
 
 const params = { prompt: 'change the sky', negativePrompt: '', width: 512, height: 512, seed: 1, steps: 8, cfgScale: 1 }
-function manager(referenceImageReady: boolean) {
-  const server = { on: vi.fn(), getStatus: () => ({ state: 'running', engine: 'sdcpp', port: 1234, referenceImageReady }) }
+function manager(referenceImageReady: boolean, initImageReady = false) {
+  const server = { on: vi.fn(), getStatus: () => ({ state: 'running', engine: 'sdcpp', port: 1234, initImageReady, referenceImageReady }) }
   return new ImageGenManager({ server: server as unknown as ServerManager, imagesDir: '' })
 }
 
@@ -36,4 +36,22 @@ it('sends a reference only when attached and rejects it without a loaded encoder
   expect(JSON.parse(post.mock.calls[0][1].body).ref_images).toEqual([input])
   await expect(manager(false).generate(params)).rejects.toThrow(/400/)
   expect(JSON.parse(post.mock.calls[1][1].body)).not.toHaveProperty('ref_images')
+})
+
+it('sends a Z-Image starting image and strength only when attached', async () => {
+  const input = 'data:image/png;base64,AAAA'
+  const post = vi.fn().mockImplementation(async () => new Response('', { status: 400 }))
+  vi.stubGlobal('fetch', post)
+  await expect(manager(false, true).generate({ ...params, denoisingStrength: 2 }, input)).rejects.toThrow()
+  expect(post).not.toHaveBeenCalled()
+  for (const strength of [0, 0.4, 1, undefined]) {
+    await expect(manager(false, true).generate({ ...params, denoisingStrength: strength }, input)).rejects.toThrow(/400/)
+    const body = JSON.parse(post.mock.lastCall![1].body)
+    expect(body).toMatchObject({ init_image: input, strength: strength ?? 0.65 })
+    expect(body).not.toHaveProperty('ref_images')
+  }
+  await expect(manager(false, true).generate(params)).rejects.toThrow(/400/)
+  const textOnly = JSON.parse(post.mock.lastCall![1].body)
+  expect(textOnly).not.toHaveProperty('init_image')
+  expect(textOnly).not.toHaveProperty('strength')
 })

@@ -401,6 +401,7 @@ export interface ImageLora {
 
 /** 画像生成のパラメータ */
 export interface ImageGenParams {
+  denoisingStrength?: number
   loras?: ImageLora[]
   prompt: string
   negativePrompt: string
@@ -541,6 +542,7 @@ export interface ServerStatus {
   buildInfo?: string
   /** 画像入力を受け付けるか(起動後にサーバーの /props で確定) */
   vision?: boolean
+  initImageReady?: boolean
   referenceImageReady?: boolean
   diffusionFamily?: string
   logTail: string[]

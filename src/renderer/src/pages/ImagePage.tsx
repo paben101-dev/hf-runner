@@ -86,7 +86,7 @@ export function ImagePage() {
   // 起動中のモデルのテキストエンコーダーが CLIP (SD1.x / SD2.x / SDXL) なら英語プロンプト向け
   const running = useMemo(() => app.library.find((m) => m.id === s.modelId), [app.library, s.modelId])
   const family = s.diffusionFamily ?? running?.header?.diffusion?.family ?? 'unet'
-  const showInput = ready && supportsReferenceImage(family)
+  const showInput = ready && (s.initImageReady || supportsReferenceImage(family))
   const flux3 = isFlux3(family)
   const [references, setReferences] = useState<string[]>([])
   const [reading, setReading] = useState(false)
@@ -362,7 +362,7 @@ export function ImagePage() {
                         void readImages(files)
                       }}
                     />
-                    <button type="button" className="ghost small" disabled={!s.referenceImageReady || inputsBusy || references.length >= FLUX3_REFERENCE_LIMIT} onClick={() => picker.current?.click()}>
+                    <button type="button" className="ghost small" disabled={(!s.initImageReady && !s.referenceImageReady) || inputsBusy || references.length >= FLUX3_REFERENCE_LIMIT} onClick={() => picker.current?.click()}>
                       {reading ? L('読込中…', 'Loading…') : flux3 ? L('追加', 'Add images') : references.length ? L('変更', 'Replace') : L('画像を選択', 'Choose image')}
                     </button>
                     {references.length > 0 && (
@@ -371,10 +371,18 @@ export function ImagePage() {
                       </button>
                     )}
                   </div>
-                  {!flux3 && !s.referenceImageReady && (
+                  {!s.initImageReady && !flux3 && !s.referenceImageReady && (
                     <span className="small muted">
                       {L('ライブラリで「画像入力を追加」を選び、モデルを再起動してください。', 'Select “Add image input” in the Library, then reload the model.')}
                     </span>
+                  )}
+                  {s.initImageReady && references.length > 0 && (
+                    <label>
+                      {L('ノイズ除去強度', 'Denoising strength')} · {params.denoisingStrength ?? 0.65}
+                      <input type="range" min={0} max={1} step={0.01} value={params.denoisingStrength ?? 0.65}
+                        disabled={generating || translating} onChange={e => set({ denoisingStrength: Number(e.target.value) })} />
+                      <span className="small muted">{L('低い値ほど元の画像を保ちます。', 'Lower values preserve more of the starting image.')}</span>
+                    </label>
                   )}
                   {flux3 && <span className="small muted">
                     {L('編集する画像を追加し、プロンプトで画像番号と変更内容を指定します。', 'Add images to edit. Refer to them by number in your prompt, e.g. “Give image 1 the colors of image 2.”')}
