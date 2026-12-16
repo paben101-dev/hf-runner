@@ -206,7 +206,7 @@ async function run(win: BrowserWindow, outDir: string): Promise<void> {
     // GGUF は既定で CPU (GPU レイヤー 0)。HFRUNNER_E2E_NGL=99 などで GPU に載せる (使う GPU の選択の確認用)
     const ngl = Number(process.env.HFRUNNER_E2E_NGL ?? 0)
     const opts = m.format === 'gguf' ? { modelId: m.id, contextSize: 2048, gpuLayers: ngl } : { modelId: m.id, contextSize: 2048, precision: 'auto' }
-    if (m.components?.some((c) => !c.present)) {
+    if (m.components?.some((c) => !c.present && c.role !== 'llm_vision')) {
       // 部品分割型の画像生成モデル: 欠けている部品 (VAE / テキストエンコーダー) を自動取得してから起動する
       const family = m.header?.diffusion?.family
       console.log(`[e2e] components missing for ${m.displayName} (${family}):`, m.components.filter((c) => !c.present).map((c) => c.label).join(', '))
@@ -222,7 +222,7 @@ async function run(win: BrowserWindow, outDir: string): Promise<void> {
       console.log(`[e2e] after cancel: fetch button=${fetchBtn} launch button=${JSON.stringify(launchLabel)}`)
       await js(`window.api.components.download(${JSON.stringify(family)})`)
       for (let w = 0; w < 1800; w++) {
-        const ready = await js<boolean>(`window.api.library.list().then(l => { const x = l.find(m => m.id === ${JSON.stringify(m.id)}); return !!x && !!x.components && x.components.every(c => c.present) })`)
+        const ready = await js<boolean>(`window.api.library.list().then(l => { const x = l.find(m => m.id === ${JSON.stringify(m.id)}); return !!x && !!x.components && x.components.every(c => c.present || c.role === 'llm_vision') })`)
         if (ready) break
         await sleep(2000)
       }

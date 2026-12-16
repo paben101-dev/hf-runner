@@ -169,16 +169,30 @@ export const DIFFUSION_FAMILY_LABEL: Record<string, string> = {
 
 // ---- 部品カタログ ----
 
-export type ComponentRole = 'vae' | 'clip_l' | 'clip_g' | 't5xxl' | 'llm'
+export type ComponentRole = 'vae' | 'clip_l' | 'clip_g' | 't5xxl' | 'llm' | 'llm_vision'
 
 export const COMPONENT_ROLE_LABEL: Record<ComponentRole, string> = {
   vae: 'VAE',
   clip_l: 'CLIP-L',
   clip_g: 'CLIP-G',
   t5xxl: 'T5-XXL',
+  get llm_vision() {
+    return L('画像入力用エンコーダー (任意)', 'Vision encoder (optional)')
+  },
   get llm() {
     return L('テキストエンコーダー (LLM)', 'Text encoder (LLM)')
   },
+}
+
+// Offer the optional projector separately once all text-to-image parts are installed.
+export function missingComponents<T extends { role: ComponentRole; present: boolean }>(parts: T[], includeVision = false): T[] {
+  const missing = parts.filter((part) => !part.present)
+  const required = missing.filter((part) => part.role !== 'llm_vision')
+  return includeVision && !required.length ? missing : required
+}
+
+export function supportsReferenceImage(family: string): boolean {
+  return ['qwen_image', 'qwen_image_2.1', 'qwen_image_2.1_pe_i2i'].includes(family)
 }
 
 export interface ComponentSource {
@@ -288,6 +302,7 @@ export const COMPONENT_CATALOG: Record<string, ComponentSpec[]> = {
         src('mradermacher/Qwen2.5-VL-7B-Instruct-GGUF', 'Qwen2.5-VL-7B-Instruct.Q8_0.gguf', 7723, 'Qwen2.5-VL-7B Q8_0', ['高精度', 'High precision']),
       ],
     },
+    { role: 'llm_vision', options: [src('mradermacher/Qwen2.5-VL-7B-Instruct-GGUF', 'Qwen2.5-VL-7B-Instruct.mmproj-Q8_0.gguf', 710, 'Vision encoder')] },
   ],
   'qwen_image_2.1': [
     QWEN21_VAE,
@@ -298,6 +313,7 @@ export const COMPONENT_CATALOG: Record<string, ComponentSpec[]> = {
         src('Qwen/Qwen3-VL-8B-Instruct-GGUF', 'Qwen3VL-8B-Instruct-Q8_0.gguf', 8306, 'Qwen3-VL-8B Q8_0', ['高精度', 'High precision']),
       ],
     },
+    { role: 'llm_vision', options: [src('Qwen/Qwen3-VL-8B-Instruct-GGUF', 'mmproj-Qwen3VL-8B-Instruct-F16.gguf', 1150, 'Vision encoder')] },
   ],
   'qwen_image_2.1_pe_t2i': [
     QWEN21_VAE,

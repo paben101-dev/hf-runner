@@ -79,7 +79,7 @@ const api: Api = {
   image: {
     chooseLoras: () => invoke('image:chooseLoras'),
     capabilities: () => invoke('image:capabilities'),
-    generate: (params) => invoke('image:generate', params),
+    generate: (params, referenceImage) => invoke('image:generate', params, referenceImage),
     cancel: () => invoke('image:cancel'),
     status: () => invoke('image:status'),
     list: () => invoke('image:list'),
@@ -89,7 +89,7 @@ const api: Api = {
   },
   components: {
     status: (family) => invoke('components:status', family),
-    download: (family) => invoke('components:download', family),
+    download: (family, includeVision) => invoke('components:download', family, includeVision),
   },
   translate: {
     status: () => invoke('translate:status'),

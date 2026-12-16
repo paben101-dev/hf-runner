@@ -1,12 +1,13 @@
 import { useEffect, useMemo, useRef, useState } from 'react'
 import type { GeneratedImage, ImageCapabilities, ImageGenParams, LibraryModel } from '@shared/types'
 import { IMAGE_SIZE_PRESETS } from '@shared/engines'
-import { DIFFUSION_FAMILY_LABEL, familyDefaults } from '@shared/diffusion'
+import { DIFFUSION_FAMILY_LABEL, familyDefaults, supportsReferenceImage } from '@shared/diffusion'
 import { formatBytes } from '@shared/format'
 import { quantLabel } from '@shared/quant'
 import { needsTranslation } from '@shared/text'
 import { TRANSLATION_MODELS, translationModel, type TranslationModelId } from '@shared/translation'
 import { getLang, L } from '@shared/i18n'
+import { fileToDataUrl } from '../imageInput'
 import { api, errMsg } from '../api'
 import { ComponentsLine, LaunchButton } from './LibraryPage'
 import { Section, useApp } from '../App'
@@ -84,6 +85,29 @@ export function ImagePage() {
   // 起動中のモデルのテキストエンコーダーが CLIP (SD1.x / SD2.x / SDXL) なら英語プロンプト向け
   const running = useMemo(() => app.library.find((m) => m.id === s.modelId), [app.library, s.modelId])
   const family = running?.header?.diffusion?.family ?? 'unet'
+  const showInput = ready && supportsReferenceImage(family)
+  const [reference, setReference] = useState<string>()
+  const [reading, setReading] = useState(false)
+  const picker = useRef<HTMLInputElement>(null)
+  const readId = useRef(0)
+  useEffect(() => {
+    readId.current++
+    setReference(undefined)
+    setReading(false)
+  }, [s.modelId, s.startedAt, ready])
+
+  const readImage = async (file: File) => {
+    const id = ++readId.current
+    setReading(true)
+    try {
+      const url = await fileToDataUrl(file)
+      if (id === readId.current) setReference(url)
+    } catch (e) {
+      if (id === readId.current) app.toast(L('画像を読み込めません', 'Could not load image') + ' — ' + errMsg(e), 'error')
+    } finally {
+      if (id === readId.current) setReading(false)
+    }
+  }
   const clipOnly = ready && ['unet', 'sd1', 'sd2', 'sdxl'].includes(family)
   // 系統が変わったら、その系統の推奨値 (FLUX schnell は 4 ステップ / CFG 1 など) をパラメータに入れる
   const lastFamily = useRef<string | null>(null)
@@ -137,7 +161,7 @@ export function ImagePage() {
   }
 
   const generate = async () => {
-    if (!ready || generating || !params.prompt.trim()) return
+    if (!ready || generating || reading || !params.prompt.trim()) return
     try {
       let used = { ...params, loras: loras.items }
       if (translateOn && nonEnglish) {
@@ -148,7 +172,7 @@ export function ImagePage() {
           setTranslating(false)
         }
       }
-      await api.image.generate(used)
+      await api.image.generate(used, showInput ? reference : undefined)
     } catch (e) {
       app.toast(errMsg(e), 'error')
     }
@@ -286,6 +310,38 @@ export function ImagePage() {
                   disabled={generating}
                 />
               </label>
+              {showInput && (
+                <div className="stack">
+                  <div className="row gap">
+                    <span>{L('入力画像 (任意)', 'Input image (optional)')}</span>
+                    <input
+                      hidden
+                      ref={picker}
+                      type="file"
+                      accept="image/png,image/jpeg,image/webp"
+                      onChange={(e) => {
+                        const file = e.currentTarget.files?.[0]
+                        e.currentTarget.value = ''
+                        if (file) void readImage(file)
+                      }}
+                    />
+                    <button type="button" className="ghost small" disabled={!s.referenceImageReady || generating || translating || reading} onClick={() => picker.current?.click()}>
+                      {reference ? L('変更', 'Replace') : L('画像を選択', 'Choose image')}
+                    </button>
+                    {reference && (
+                      <button type="button" className="ghost small" disabled={generating || translating || reading} onClick={() => setReference(undefined)}>
+                        {L('削除', 'Remove')}
+                      </button>
+                    )}
+                  </div>
+                  {!s.referenceImageReady && (
+                    <span className="small muted">
+                      {L('ライブラリで「画像入力を追加」を選び、モデルを再起動してください。', 'Select “Add image input” in the Library, then reload the model.')}
+                    </span>
+                  )}
+                  {reference && <img src={reference} alt={L('入力画像', 'Input image')} style={{ maxWidth: '100%', maxHeight: 160, objectFit: 'contain' }} />}
+                </div>
+              )}
               {clipOnly && !translateOn && nonEnglish && (
                 <div className="notice small">
                   {L('このモデルのテキストエンコーダー (CLIP) は英語で学習されているため、', "This model's text encoder (CLIP) was trained on English, so ")}
@@ -441,7 +497,7 @@ export function ImagePage() {
                     {L('■ 中止', '■ Cancel')}
                   </button>
                 ) : (
-                  <button type="submit" className="primary" disabled={!params.prompt.trim() || translating}>
+                  <button type="submit" className="primary" disabled={!params.prompt.trim() || translating || reading}>
                     {translating ? L('英訳中…', 'Translating…') : L('🎨 生成', '🎨 Generate')}
                   </button>
                 )}

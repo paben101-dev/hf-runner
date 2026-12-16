@@ -531,6 +531,7 @@ export interface ServerStatus {
   buildInfo?: string
   /** 画像入力を受け付けるか(起動後にサーバーの /props で確定) */
   vision?: boolean
+  referenceImageReady?: boolean
   logTail: string[]
 }
 
@@ -645,7 +646,7 @@ export interface Api {
   image: {
     chooseLoras(): Promise<ImageLora[]>
     capabilities(): Promise<ImageCapabilities | null>
-    generate(params: ImageGenParams): Promise<ImageGenStatus>
+    generate(params: ImageGenParams, referenceImage?: string): Promise<ImageGenStatus>
     cancel(): Promise<void>
     status(): Promise<ImageGenStatus>
     list(): Promise<GeneratedImage[]>
@@ -658,7 +659,7 @@ export interface Api {
     /** 系統に必要な部品と、それぞれ揃っているか */
     status(family: string): Promise<ComponentStatus[]>
     /** 欠けている部品をダウンロードキューに入れる (既定の候補を使う)。ジョブ ID を返す */
-    download(family: string): Promise<string[]>
+    download(family: string, includeVision?: boolean): Promise<string[]>
   }
   /** 画像生成用の多言語→英語プロンプト翻訳 (llama.cpp + 翻訳モデルを CPU で常駐) */
   translate: {
