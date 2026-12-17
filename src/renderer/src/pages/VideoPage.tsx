@@ -58,6 +58,19 @@ export function VideoPage() {
       format: old.format, loras: [], family: dual ? A14B : WAN, ...(dual ? A14B_DEFAULTS : { cfg: 5, shift: 5 }),
     }))
   }, [dual])
+  const [refreshing, setRefreshing] = useState(false)
+  const refreshGallery = async () => {
+    setRefreshing(true)
+    try {
+      const list = await api.video.list()
+      setClips(list)
+      select(current => list.find(clip => clip.name === current?.name) ?? list[0])
+    } catch (error) {
+      report(error)
+    } finally {
+      setRefreshing(false)
+    }
+  }
   const report = (err: unknown) => app.toast(errMsg(err), 'error')
   useEffect(() => {
     api.video.list().then(list => {
@@ -190,7 +203,10 @@ export function VideoPage() {
         {error && <div className="err pre" role="alert">{error}</div>}
         {ready && error && !formats.length && <button onClick={() => setRetry(n => n + 1)}>{L('再試行', 'Retry connection')}</button>}
       </Section>
-      <Section title={L('動画ギャラリー', 'Video gallery')} right={<button onClick={() => api.video.openFolder().catch(report)}>{L('フォルダーを開く', 'Open folder')}</button>}>
+      <Section title={L('動画ギャラリー', 'Video gallery')} right={<div className="row gap">
+        <button disabled={refreshing} onClick={refreshGallery}>{L('更新', 'Refresh')}</button>
+        <button onClick={() => api.video.openFolder().catch(report)}>{L('フォルダーを開く', 'Open folder')}</button>
+      </div>}>
         {!selected ? <span className="muted">{L('生成した動画がここに表示されます', 'Your generated clips will appear here.')}</span> : <>
           <select aria-label={L('動画', 'Clip')} value={selected.name} onChange={e => select(clips.find(c => c.name === e.target.value))}>
             {clips.map(c => <option value={c.name} key={c.name}>{new Date(Number(c.name.slice(0, 13))).toLocaleString()} · {c.params.family === A14B ? 'A14B' : '5B'} · {c.params.prompt.slice(0, 70)}</option>)}
