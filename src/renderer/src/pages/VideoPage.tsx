@@ -1,6 +1,6 @@
 import { useEffect, useState } from 'react'
 import { L } from '@shared/i18n'
-import { VIDEO_PRESETS, WAN, WAN_REPO, A14B, A14B_DEFAULTS, A14B_REPO, isVideoFamily, type VideoClip, type VideoFormat, type VideoProgress, type VideoRequest } from '@shared/video'
+import { VIDEO_PRESETS, WAN, WAN_REPO, A14B, I14B, I14B_REPO, I14B_DEFAULTS, isA14B, A14B_DEFAULTS, A14B_REPO, isVideoFamily, type VideoClip, type VideoFormat, type VideoProgress, type VideoRequest } from '@shared/video'
 import { api, errMsg } from '../api'
 import { Section, useApp } from '../App'
 import { ImageLoras, useImageLoras } from '../components/ImageLoras'
@@ -36,7 +36,10 @@ export function VideoPage() {
   const app = useApp()
   const s = app.server
   const ready = s.video && s.state === 'running'
-  const dual = s.videoFamily === A14B
+  const i2v = s.videoFamily === I14B
+  const activeFamily = s.videoFamily ?? WAN
+  const defaults = i2v ? I14B_DEFAULTS : A14B_DEFAULTS
+  const dual = isA14B(s.videoFamily)
   const models = app.library.filter(m => isVideoFamily(m.header?.diffusion?.family))
   const [busyId, setBusyId] = useState('')
   const [retry, setRetry] = useState(0)
@@ -54,9 +57,22 @@ export function VideoPage() {
   useEffect(() => {
     setParams(old => ({
       ...VIDEO_PRESETS[0], prompt: old.prompt, negativePrompt: old.negativePrompt, fps: 16, seed: -1,
-      format: old.format, loras: [], family: dual ? A14B : WAN, ...(dual ? A14B_DEFAULTS : { cfg: 5, shift: 5 }),
+      format: old.format, loras: [], family: activeFamily, ...(dual ? defaults : { cfg: 5, shift: 5 }),
     }))
-  }, [dual])
+  }, [dual, i2v])
+  const [refreshing, setRefreshing] = useState(false)
+  const refreshGallery = async () => {
+    setRefreshing(true)
+    try {
+      const list = await api.video.list()
+      setClips(list)
+      select(current => list.find(clip => clip.name === current?.name) ?? list[0])
+    } catch (error) {
+      report(error)
+    } finally {
+      setRefreshing(false)
+    }
+  }
   const report = (err: unknown) => app.toast(errMsg(err), 'error')
   useEffect(() => {
     api.video.list().then(list => {
@@ -101,13 +117,14 @@ export function VideoPage() {
   const url = selected && 'hfimg://videos/' + selected.name
   return (
     <div className="page scroll video-page">
-      <Section title={L('動画生成', 'Video generation')} right={<span className="tag">{ready ? dual ? 'Wan 2.2 T2V A14B' : 'Wan 2.2 TI2V 5B' : 'Wan 2.2'}</span>}>
+      <Section title={L('動画生成', 'Video generation')} right={<span className="tag">{ready ? dual ? (i2v ? 'Wan 2.2 I2V A14B' : 'Wan 2.2 T2V A14B') : 'Wan 2.2 TI2V 5B' : 'Wan 2.2'}</span>}>
         {!ready && <>
           <div className="row gap">
             <button onClick={() => app.openRepo(WAN_REPO)}>Wan 2.2 TI2V 5B ↗</button>
             <span className="muted small">{L('推奨', 'Recommended')} · Q4_K_M GGUF + UMT5-XXL + Wan 2.2 VAE</span>
           </div>
           <div className="row gap">
+            <button onClick={() => app.openRepo(I14B_REPO)}>Wan 2.2 I2V A14B ↗</button>
             <button onClick={() => app.openRepo(A14B_REPO)}>Wan 2.2 T2V A14B ↗</button>
             <span className="muted small">{L('テキスト専用', 'Text only')} · Q5_K_M × 2 + UMT5-XXL + Wan 2.1 VAE</span>
           </div>
@@ -133,6 +150,7 @@ export function VideoPage() {
             <label className="stack">{L('ネガティブプロンプト', 'Negative prompt')}
               <textarea rows={2} value={p.negativePrompt} onChange={e => patch({ negativePrompt: e.target.value })} />
             </label>
+            {i2v && <Frame label={L('開始画像（必須）', 'Start frame (required)')} value={p.start} update={start => patch({ start, end: undefined })} />}
             {dual ? <div className="video-experts">
               <div className="video-values">
                 <label className="stack small">{L('ステップ配分', 'Expert split')}
@@ -156,7 +174,7 @@ export function VideoPage() {
             </div>}
             <div className="video-grid">
               {VIDEO_PRESETS.map((preset, i) => <button key={preset.width} type="button" aria-pressed={p.width === preset.width}
-                onClick={() => patch({ ...preset, fps: 16, ...(dual ? A14B_DEFAULTS : {}) })}>
+                onClick={() => patch({ ...preset, fps: 16, ...(dual ? defaults : {}) })}>
                 {[L('プレビュー', 'Preview'), L('標準', 'Balanced'), L('高品質（試験的）', 'Quality (experimental)')][i]}
                 <div className="small muted">{preset.width} × {preset.height} · {preset.frames}f</div>
               </button>)}
@@ -189,17 +207,20 @@ export function VideoPage() {
         {error && <div className="err pre" role="alert">{error}</div>}
         {ready && error && !formats.length && <button onClick={() => setRetry(n => n + 1)}>{L('再試行', 'Retry connection')}</button>}
       </Section>
-      <Section title={L('動画ギャラリー', 'Video gallery')} right={<button onClick={() => api.video.openFolder().catch(report)}>{L('フォルダーを開く', 'Open folder')}</button>}>
+      <Section title={L('動画ギャラリー', 'Video gallery')} right={<div className="row gap">
+        <button disabled={refreshing} onClick={refreshGallery}>{L('更新', 'Refresh')}</button>
+        <button onClick={() => api.video.openFolder().catch(report)}>{L('フォルダーを開く', 'Open folder')}</button>
+      </div>}>
         {!selected ? <span className="muted">{L('生成した動画がここに表示されます', 'Your generated clips will appear here.')}</span> : <>
           <select aria-label={L('動画', 'Clip')} value={selected.name} onChange={e => select(clips.find(c => c.name === e.target.value))}>
-            {clips.map(c => <option value={c.name} key={c.name}>{new Date(Number(c.name.slice(0, 13))).toLocaleString()} · {c.params.family === A14B ? 'A14B' : '5B'} · {c.params.prompt.slice(0, 70)}</option>)}
+            {clips.map(c => <option value={c.name} key={c.name}>{new Date(Number(c.name.slice(0, 13))).toLocaleString()} · {c.params.family === I14B ? 'I2V A14B' : c.params.family === A14B ? 'T2V A14B' : '5B'} · {c.params.prompt.slice(0, 70)}</option>)}
           </select>
           {selected.params.format === 'webp' ? <img className="video-player" src={url} alt={selected.params.prompt} /> :
             <video className="video-player" src={url} controls loop playsInline
               onError={() => report(L('再生できません。保存した動画を外部プレーヤーで開いてください。', 'Playback failed. Open the saved clip in an external player.'))} />}
           <div className="row gap">
             <button onClick={() => api.video.export(selected.name).catch(report)}>{L('保存', 'Export')} {selected.params.format.toUpperCase()}</button>
-            {ready && (selected.params.family ?? WAN) === (dual ? A14B : WAN) && <button disabled={!!progress || !formats.length} onClick={() => {
+            {ready && (selected.params.family ?? WAN) === (activeFamily) && <button disabled={!!progress || !formats.length} onClick={() => {
               setParams({ ...selected.params, format: formats.includes(selected.params.format) ? selected.params.format : formats[0] })
               loras.update(selected.params.loras)
               if (dual) highLoras.update(selected.params.highLoras ?? [])

@@ -139,3 +139,16 @@ describe('Wan 2.2 T2V A14B', () => {
     expect(clip?.params).toMatchObject({ family: A14B, highSteps, steps: 20 })
   })
 })
+
+it('keeps I2V experts separate and requires exactly one starting frame', async () => {
+  const { I14B, I14B_DEFAULTS, highExpert, wanExpert } = await import('../src/shared/video')
+  const low = 'Wan2.2-I2V-A14B-LowNoise-Q5_K_M.gguf'
+  const high = low.replace('Low', 'High')
+  expect(wanExpert(low)?.family).toBe(I14B)
+  expect(highExpert(low, [high.replace('I2V', 'T2V')])).toBeUndefined()
+  expect(highExpert(low, [high])).toBe(high)
+  const p = { ...defaults, ...I14B_DEFAULTS, family: I14B }
+  expect(() => validateVideo(p, true, true)).toThrow()
+  expect(() => validateVideo({ ...p, start: 'data:image/png;base64,QUJD' }, true, true)).not.toThrow()
+  expect(() => validateVideo({ ...p, start: 'data:image/png;base64,QUJD', end: 'data:image/png;base64,QUJD' }, true, true)).toThrow()
+})

@@ -4,8 +4,12 @@ import { L } from './i18n'
 export const WAN = 'wan22_ti2v_5b'
 export const WAN_REPO = 'QuantStack/Wan2.2-TI2V-5B-GGUF'
 export const A14B = 'wan22_t2v_a14b'
+export const I14B = 'wan22_i2v_a14b'
+export const I14B_REPO = 'QuantStack/Wan2.2-I2V-A14B-GGUF'
+export const isA14B = (family?: string) => family === A14B || family === I14B
+export const I14B_DEFAULTS = { cfg: 3.5, shift: 5, boundary: 0.9, highSteps: -1 }
 export const A14B_REPO = 'QuantStack/Wan2.2-T2V-A14B-GGUF'
-export const isVideoFamily = (family?: string) => family === WAN || family === A14B
+export const isVideoFamily = (family?: string) => family === WAN || isA14B(family)
 export const A14B_DEFAULTS = { cfg: 3, shift: 12, boundary: 0.875, highSteps: -1 }
 
 // Match the entire relative path except the expert marker, keeping variants,
@@ -14,11 +18,11 @@ export function wanExpert(file: string) {
   const path = file.replace(/\\/g, '/').toLowerCase()
   const base = path.split('/').pop()!
   const name = base.replace(/[-_. ]/g, '')
-  if (!/^wan22(t2va14b|a14bt2v|t2v(high|low)noise14b|t2v14b)/.test(name) || !/\.(gguf|safetensors)$/.test(base) ||
-      /vace|lora|lightning|distill|control|i2v/.test(name)) return
+  if (!/^wan22([ti]2va14b|a14b[ti]2v|[ti]2v(high|low)noise14b|[ti]2v14b)/.test(name) || !/\.(gguf|safetensors)$/.test(base) ||
+      /vace|lora|lightning|distill|control/.test(name)) return
   const stage = /(?:^|[-_. ])(low|high)[-_. ]?noise(?=[-_. ])/.exec(base)?.[1]
   if (!stage) return
-  return { stage, key: path.replace(/(?:low|high)[-_. ]?noise/g, 'expert') }
+  return { stage, family: /i2v/.test(name) ? I14B : A14B, key: path.replace(/(?:low|high)[-_. ]?noise/g, 'expert') }
 }
 
 export function highExpert(low: string, files: string[]) {
@@ -71,10 +75,11 @@ export interface VideoProgress {
   total?: number
 }
 
-export function validateVideo(p: VideoRequest, dual = false) {
+export function validateVideo(p: VideoRequest, dual = false, i2v = false) {
   const int = (v: number, min: number, max: number) => Number.isInteger(v) && v >= min && v <= max
   if (dual) {
-    if (p.start || p.end) throw new Error(L('A14B T2V はテキスト専用です', 'A14B T2V accepts text only.'))
+    if (i2v && (!p.start || p.end)) throw new Error(L('開始画像を1枚選択してください', 'A14B I2V requires one start image and does not accept an end image.'))
+    if (!i2v && (p.start || p.end)) throw new Error(L('A14B T2V はテキスト専用です', 'A14B T2V accepts text only.'))
     const { highSteps, boundary } = p
     if (highSteps === undefined || (highSteps !== -1 && !int(highSteps, 1, p.steps - 1)) ||
         typeof boundary !== 'number' || !(boundary > 0 && boundary < 1))

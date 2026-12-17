@@ -9,7 +9,7 @@ import type { ComponentManager } from './components'
 import type { Sidecar } from './downloads'
 import { fileSource, parseGgufHeader } from './gguf'
 import { readDiffusionCheckpoint, readTransformersModel } from './safetensors'
-import { A14B, highExpert, wanExpert } from '@shared/video'
+import { A14B, I14B, isA14B, highExpert, wanExpert } from '@shared/video'
 import { hasComponentCatalog, isCatalogComponentPath } from '@shared/diffusion'
 import { L } from '@shared/i18n'
 
@@ -193,7 +193,7 @@ export class LibraryManager extends EventEmitter {
 
     // Files downloaded as a pair already have one sidecar. Group loose
     // checkpoints too, without pairing across unrelated folders.
-    const experts = models.filter(m => m.header?.diffusion?.family === A14B && m.files.length === 1)
+    const experts = models.filter(m => isA14B(m.header?.diffusion?.family) && m.files.length === 1)
     const paired = new Set<LibraryModel>()
     for (const low of experts) {
       if (wanExpert(low.mainFile)?.stage !== 'low') continue
@@ -203,7 +203,7 @@ export class LibraryManager extends EventEmitter {
       if (!high || paired.has(high)) continue
       low.files.push(high.mainFile)
       low.totalSize += high.totalSize
-      low.displayName = `Wan 2.2 T2V A14B · ${low.quant} (low + high)`
+      low.displayName = `Wan 2.2 ${low.header?.diffusion?.family === I14B ? 'I2V' : 'T2V'} A14B · ${low.quant} (low + high)`
       paired.add(high)
     }
     const componentCache = new Map<string, ComponentStatus[]>()

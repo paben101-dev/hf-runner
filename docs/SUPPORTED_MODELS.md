@@ -36,6 +36,8 @@ You can reuse UMT5-XXL across both workflows. Switch VAEs when switching models.
 
 See the [video generation guide](VIDEO_GENERATION.md) for memory presets, expert switching and stage-specific LoRAs.
 
+Wan 2.2 I2V A14B is also supported with a matching I2V expert pair, UMT5-XXL, Wan 2.1 VAE and one required starting image.
+
 ## Compatibility limits
 
 Use compatible GGUF or safetensors checkpoints. HF Runner does not load a Diffusers folder as a generation model. Fine-tunes need to retain the supported architecture and component requirements. A LoRA needs a compatible base model.

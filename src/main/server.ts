@@ -5,7 +5,7 @@ import net from 'node:net'
 import path from 'node:path'
 import { spawn, type ChildProcess } from 'node:child_process'
 import type { EngineId, LibraryModel, LoadProgress, Precision, ServerStartOptions, ServerStatus, Settings } from '@shared/types'
-import { WAN, A14B, highExpert, isVideoFamily } from '@shared/video'
+import { WAN, A14B, I14B, isA14B, highExpert, isVideoFamily } from '@shared/video'
 import { COMPONENT_ROLE_LABEL, hasComponentCatalog, isFlux3 } from '@shared/diffusion'
 import { standaloneBlock } from '@shared/quant'
 import { argValue, assertCommand, buildCommand, DEFAULT_COMMANDS, type CommandVars } from '@shared/command'
@@ -307,12 +307,12 @@ export class ServerManager extends EventEmitter {
       for (const [role, file] of Object.entries(parts)) components.push(`--${role}`, file)
       // ドキュメント推奨: DiT 系は flash attention と euler、重みは RAM に置いて必要時に GPU へ (VRAM 節約)
       recommended.push('--diffusion-fa', '--sampling-method', 'euler', '--offload-to-cpu')
-      if (d.family === A14B) {
+      if (isA14B(d.family)) {
         const high = highExpert(model.mainFile, model.files)
         if (!high || !fs.existsSync(path.join(model.dir, high)))
           throw new Error(L('高ノイズモデルが必要です', 'Missing matching A14B high-noise checkpoint.'))
         components.push('--high-noise-diffusion-model', path.join(model.dir, high))
-        recommended.push('--flow-shift', '12', '--vae-tiling')
+        recommended.push('--flow-shift', d.family === I14B ? '5' : '12', '--vae-tiling')
       }
       if (d.family === WAN) recommended.push('--flow-shift', '5', '--vae-tiling')
       if (d.family === 'qwen_image') recommended.push('--flow-shift', '3')
