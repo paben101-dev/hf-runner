@@ -1,4 +1,3 @@
-import { H3_IMAGE_SIGMAS } from '@shared/diffusion'
 import { EventEmitter } from 'node:events'
 import fs from 'node:fs'
 import fsp from 'node:fs/promises'
@@ -88,11 +87,9 @@ export class ImageGenManager extends EventEmitter {
     if (this.status.state === 'generating') throw new Error(L('別の画像を生成中です', 'Another image is being generated'))
     const { port, modelName } = this.base()
     const server = this.deps.server.getStatus()
-    const h3 = server.diffusionFamily === 'minimax_h3_image'
-    if (h3 && params.steps !== 6) throw new Error('MiniMax-H3-Image requires its six-step sampling schedule')
     const flux3 = isFlux3(server.diffusionFamily)
     const refs = Array.isArray(referenceImage) ? referenceImage : referenceImage ? [referenceImage] : []
-    const limit = h3 ? 16 : flux3 ? FLUX3_REFERENCE_LIMIT : 1
+    const limit = flux3 ? FLUX3_REFERENCE_LIMIT : 1
     if (refs.length > limit) throw new Error(L(`入力画像は最大${limit}枚です`, `Use at most ${limit} reference images`))
         const initImage = refs.length > 0 && server.initImageReady
     const strength = params.denoisingStrength ?? 0.65
@@ -104,7 +101,7 @@ export class ImageGenManager extends EventEmitter {
     }
     // ランダムシードは自分で決めて記録する (同じ画像を再現できるように)
     const seed = params.seed >= 0 ? Math.floor(params.seed) : Math.floor(Math.random() * 2 ** 31)
-    const grid = h3 ? 32 : flux3 ? 16 : 8
+    const grid = flux3 ? 16 : 8
     const snap = (n: number) => Math.max(64, Math.round(n / grid) * grid)
     const used: ImageGenParams = { ...params, seed, width: snap(params.width), height: snap(params.height) }
     if (flux3) used.flowShift ??= FLUX3_FLOW_SHIFT
@@ -126,9 +123,8 @@ export class ImageGenManager extends EventEmitter {
       output_format: 'png',
       sample_params: {
         sample_steps: used.steps,
-        ...(h3 ? { sample_method: 'euler', custom_sigmas: H3_IMAGE_SIGMAS } : {}),
         guidance: { txt_cfg: used.cfgScale, ...(used.imageCfg != null ? { img_cfg: used.imageCfg } : {}) },
-        ...(!h3 && used.sampler ? { sample_method: used.sampler } : {}),
+        ...(used.sampler ? { sample_method: used.sampler } : {}),
         ...(flux3 ? { scheduler: 'discrete', flow_shift: used.flowShift } : {}),
       },
     }

@@ -25,8 +25,6 @@ For image editing, choose a row that accepts reference images. A checkpoint trai
 
 See the [image generation guide](../README.md#4-image-generation) for editing controls, sampling defaults and LoRAs.
 
-MiniMax-H3-Image supports text prompts and up to 16 reference images with its dedicated image VAE and P-H3 Qwen3-VL 4B encoder. See [setup details](MINIMAX_H3_IMAGE.md).
-
 ## Video generation
 
 | Model | Input | Checkpoints | Components |

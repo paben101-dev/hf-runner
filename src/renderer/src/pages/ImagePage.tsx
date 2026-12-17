@@ -87,9 +87,6 @@ export function ImagePage() {
   const running = useMemo(() => app.library.find((m) => m.id === s.modelId), [app.library, s.modelId])
   const family = s.diffusionFamily ?? running?.header?.diffusion?.family ?? 'unet'
   const showInput = ready && (s.initImageReady || supportsReferenceImage(family))
-  const h3 = family === 'minimax_h3_image'
-  const multiple = h3 || isFlux3(family)
-  const referenceLimit = h3 ? 16 : FLUX3_REFERENCE_LIMIT
   const flux3 = isFlux3(family)
   const [references, setReferences] = useState<string[]>([])
   const [reading, setReading] = useState(false)
@@ -103,8 +100,8 @@ export function ImagePage() {
 
   const readImages = async (files: (File | GeneratedImage)[]) => {
     if (!files.length) return
-    if (multiple && files.length + references.length > referenceLimit) {
-      app.toast(L('参照画像が多すぎます', 'Too many reference images'), 'error')
+    if (flux3 && files.length + references.length > FLUX3_REFERENCE_LIMIT) {
+      app.toast(L('入力画像は最大10枚です', 'Choose up to 10 reference images in total'), 'error')
       return
     }
     const id = ++readId.current
@@ -117,7 +114,7 @@ export function ImagePage() {
         urls.push(await fileToDataUrl(source))
         if (id !== readId.current) return
       }
-      setReferences((prev) => multiple ? [...prev, ...urls] : urls)
+      setReferences((prev) => flux3 ? [...prev, ...urls] : urls)
     } catch (e) {
       if (id === readId.current) app.toast(L('画像を読み込めません', 'Could not load image') + ' — ' + errMsg(e), 'error')
     } finally {
@@ -145,7 +142,7 @@ export function ImagePage() {
       ...familyDefaults(family, running.mainFile),
       flowShift: undefined,
       imageCfg: undefined,
-      sampler: (h3 || isFlux3(family)) ? 'euler' : p.sampler,
+      sampler: isFlux3(family) ? 'euler' : p.sampler,
     }))
   }, [ready, running, family])
 
@@ -352,10 +349,10 @@ export function ImagePage() {
               {showInput && (
                 <div className="stack">
                   <div className="row gap">
-                    <span>{multiple ? L(`参照画像 ${references.length}/${referenceLimit}`, `References ${references.length}/${referenceLimit}`) : L('入力画像 (任意)', 'Input image (optional)')}</span>
+                    <span>{flux3 ? L(`参照画像 ${references.length}/10`, `References ${references.length}/10`) : L('入力画像 (任意)', 'Input image (optional)')}</span>
                     <input
                       hidden
-                      multiple={multiple}
+                      multiple={flux3}
                       ref={picker}
                       type="file"
                       accept="image/png,image/jpeg,image/webp"
@@ -365,16 +362,16 @@ export function ImagePage() {
                         void readImages(files)
                       }}
                     />
-                    <button type="button" className="ghost small" disabled={(!s.initImageReady && !s.referenceImageReady) || inputsBusy || references.length >= referenceLimit} onClick={() => picker.current?.click()}>
-                      {reading ? L('読込中…', 'Loading…') : multiple ? L('追加', 'Add images') : references.length ? L('変更', 'Replace') : L('画像を選択', 'Choose image')}
+                    <button type="button" className="ghost small" disabled={(!s.initImageReady && !s.referenceImageReady) || inputsBusy || references.length >= FLUX3_REFERENCE_LIMIT} onClick={() => picker.current?.click()}>
+                      {reading ? L('読込中…', 'Loading…') : flux3 ? L('追加', 'Add images') : references.length ? L('変更', 'Replace') : L('画像を選択', 'Choose image')}
                     </button>
                     {references.length > 0 && (
                       <button type="button" className="ghost small" disabled={inputsBusy} onClick={() => setReferences([])}>
-                        {multiple ? L('すべて削除', 'Clear all') : L('削除', 'Remove')}
+                        {flux3 ? L('すべて削除', 'Clear all') : L('削除', 'Remove')}
                       </button>
                     )}
                   </div>
-                  {!s.initImageReady && !multiple && !s.referenceImageReady && (
+                  {!s.initImageReady && !flux3 && !s.referenceImageReady && (
                     <span className="small muted">
                       {L('ライブラリで「画像入力を追加」を選び、モデルを再起動してください。', 'Select “Add image input” in the Library, then reload the model.')}
                     </span>
@@ -390,7 +387,7 @@ export function ImagePage() {
                   {flux3 && <span className="small muted">
                     {L('編集する画像を追加し、プロンプトで画像番号と変更内容を指定します。', 'Add images to edit. Refer to them by number in your prompt, e.g. “Give image 1 the colors of image 2.”')}
                   </span>}
-                  {multiple ? (
+                  {flux3 ? (
                     <div className="flux-references">
                       {references.map((url, i) => (
                         <div key={i}>
@@ -536,11 +533,11 @@ export function ImagePage() {
                 </label>
                 <label className="inline">
                   {L('幅', 'Width')}
-                  <input type="number" min={64} max={caps?.maxWidth ?? 2048} step={h3 ? 32 : flux3 ? 16 : 8} value={params.width} onChange={(e) => set({ width: Number(e.target.value) || 512 })} disabled={generating} className="narrow" />
+                  <input type="number" min={64} max={caps?.maxWidth ?? 2048} step={flux3 ? 16 : 8} value={params.width} onChange={(e) => set({ width: Number(e.target.value) || 512 })} disabled={generating} className="narrow" />
                 </label>
                 <label className="inline">
                   {L('高さ', 'Height')}
-                  <input type="number" min={64} max={caps?.maxHeight ?? 2048} step={h3 ? 32 : flux3 ? 16 : 8} value={params.height} onChange={(e) => set({ height: Number(e.target.value) || 512 })} disabled={generating} className="narrow" />
+                  <input type="number" min={64} max={caps?.maxHeight ?? 2048} step={flux3 ? 16 : 8} value={params.height} onChange={(e) => set({ height: Number(e.target.value) || 512 })} disabled={generating} className="narrow" />
                 </label>
               </div>
               {flux3 && (
@@ -633,7 +630,7 @@ export function ImagePage() {
                     {selected.modelName && ` · ${selected.modelName}`}
                   </div>
                   {flux3 && (
-                    <button className="ghost small" disabled={inputsBusy || references.length >= referenceLimit} onClick={() => readImages([selected])}>
+                    <button className="ghost small" disabled={inputsBusy || references.length >= FLUX3_REFERENCE_LIMIT} onClick={() => readImages([selected])}>
                       {L('参照画像に追加', 'Add as reference')}
                     </button>
                   )}
