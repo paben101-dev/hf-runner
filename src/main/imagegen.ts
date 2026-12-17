@@ -4,7 +4,7 @@ import fsp from 'node:fs/promises'
 import path from 'node:path'
 import { shell } from 'electron'
 import type { GeneratedImage, ImageCapabilities, ImageGenParams, ImageGenStatus } from '@shared/types'
-import { FLUX3_FLOW_SHIFT, FLUX3_REFERENCE_LIMIT, isFlux3 } from '@shared/diffusion'
+import { FLUX3_FLOW_SHIFT, FLUX3_REFERENCE_LIMIT, supportsMultipleReferences, isFlux3 } from '@shared/diffusion'
 import { sleep } from '@shared/async'
 import { L } from '@shared/i18n'
 import type { ServerManager } from './server'
@@ -81,7 +81,7 @@ export class ImageGenManager extends EventEmitter {
     const server = this.deps.server.getStatus()
     const flux3 = isFlux3(server.diffusionFamily)
     const refs = Array.isArray(referenceImage) ? referenceImage : referenceImage ? [referenceImage] : []
-    const limit = flux3 ? FLUX3_REFERENCE_LIMIT : 1
+    const limit = supportsMultipleReferences(server.diffusionFamily) ? FLUX3_REFERENCE_LIMIT : 1
     if (refs.length > limit) throw new Error(L(`入力画像は最大${limit}枚です`, `Use at most ${limit} reference images`))
     if (refs.length && !server.referenceImageReady) {
       throw new Error(L('画像入力に対応したモデルを起動してください', 'Load a model with image input enabled'))

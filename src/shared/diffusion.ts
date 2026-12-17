@@ -194,6 +194,8 @@ export function missingComponents<T extends { role: ComponentRole; present: bool
   return includeVision && !required.length ? missing : required
 }
 
+export const supportsMultipleReferences = (family?: string) => isFlux3(family) || ['qwen_image', 'qwen_image_2.1', 'qwen_image_2.1_pe_i2i'].includes(family ?? '')
+
 export const isFlux3 = (family?: string) => family === 'flux3' || family === 'flux3_base'
 export const FLUX3_REFERENCE_LIMIT = 10
 export const FLUX3_FLOW_SHIFT = 6.93
