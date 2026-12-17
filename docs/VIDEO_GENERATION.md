@@ -41,7 +41,7 @@ The app enables CPU offload, flash attention and VAE tiling. Offload uses system
 ## TI2V 5B controls
 
 - **Start frame** conditions the opening image. Add an **end frame** to guide the transition when supported by the runtime. Use PNG, JPEG or WebP files under 12 MB. Removing the start frame clears both.
-- **Frames** follows Wan’s 4n + 1 rule from 5 to 81. **FPS** controls playback. The default sampler is Euler with CFG 5 and flow shift 5. Set a fixed seed to compare variations. A seed of −1 picks and records a random seed.
+- **Frames** follows Wan’s 4n + 1 rule from 1 to 81. **FPS** controls playback. The default sampler is Euler with CFG 5 and flow shift 5. Set a fixed seed to compare variations. A seed of −1 picks and records a random seed.
 - **LoRA** uses the same local importer as Image generation. Use adapters trained for Wan 2.2 TI2V 5B. Metadata warnings cannot guarantee compatibility. Removing an adapter leaves the managed copy on disk.
 - **Output** lists the formats advertised by sd-server that the gallery can display. MP4 requires an FFmpeg-enabled server. WebM and animated WebP are alternatives when advertised. Export copies the selected format without transcoding.
 - **Reuse settings** restores prompts, seed, sampling controls and adapters. Attach reference frames again. The app stores clips and JSON sidecars under the app data `videos` directory. Sidecars contain prompts but omit the reference image bytes.

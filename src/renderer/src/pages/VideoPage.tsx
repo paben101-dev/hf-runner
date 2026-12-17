@@ -162,7 +162,7 @@ export function VideoPage() {
               </button>)}
             </div>
             <div className="video-values">
-              {number('frames', L('フレーム数', 'Frames'), 5, 81, 4)}
+              {number('frames', L('フレーム数', 'Frames'), 1, 81, 4)}
               {number('fps', 'FPS', 1, 60)}
               {number('steps', dual ? L('合計ステップ', 'Total steps') : L('ステップ', 'Steps'), dual ? 2 : 1, 100)}
               {number('cfg', 'CFG', 0, 30, 0.1)}

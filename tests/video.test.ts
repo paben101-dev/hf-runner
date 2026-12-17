@@ -56,6 +56,7 @@ describe('Wan 2.2 TI2V', () => {
   })
 
   it('checks frame alignment, reference input, seed and every preset', () => {
+    validateVideo({ ...defaults, frames: 1 })
     for (const preset of VIDEO_PRESETS) validateVideo({ ...defaults, ...preset })
     for (const change of [{ frames: 16 }, { width: 513 }, { end: 'data:image/png;base64,AAA=' }, { start: 'https://example.com/' }, { seed: NaN }])
       expect(() => validateVideo({ ...defaults, ...change })).toThrow()
