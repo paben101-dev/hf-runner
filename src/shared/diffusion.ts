@@ -2,7 +2,7 @@
 // llama.cpp / Transformers ではなく stable-diffusion.cpp で扱う
 // 表示用の文言 (ラベル・注記・ライセンスの制限) は参照時の言語で返すため getter にしている
 
-import { WAN, A14B, wanExpert } from './video'
+import { WAN, A14B, I14B, wanExpert } from './video'
 import { L } from './i18n'
 
 /** GGUF の general.architecture に入る拡散モデル系の名前 (ComfyUI-GGUF の変換で使われるもの) */
@@ -121,7 +121,7 @@ export function detectDiffusionByKeys(keys: string[]): DiffusionInfo | null {
 export function refineFamilyByName(info: DiffusionInfo | null, fileName: string): DiffusionInfo | null {
   // Wan checkpoints share an architecture tag across incompatible variants.
   if (wanExpert(fileName) && (!info || ['wan', 'dit', 'unet'].includes(info.family)))
-    return { family: A14B, singleFile: false }
+    return { family: wanExpert(fileName)!.family, singleFile: false }
   const name = fileName.toLowerCase().replace(/[-_. ]/g, '')
   if (/^wan22(ti2v5b|5bti2v)/.test(name) && !/lora|vace|control|lightning|distill/.test(name) &&
       (!info || ['wan', 'dit', 'unet'].includes(info.family))) return { family: WAN, singleFile: false }
@@ -158,6 +158,7 @@ export const DIFFUSION_FAMILY_LABEL: Record<string, string> = {
   get hunyuan_video() {
     return L('HunyuanVideo (動画)', 'HunyuanVideo (video)')
   },
+  [I14B]: 'Wan 2.2 I2V A14B',
   [A14B]: 'Wan 2.2 T2V A14B',
   [WAN]: 'Wan 2.2 TI2V 5B',
   get wan() {
@@ -268,6 +269,10 @@ const QWEN21_VAE: ComponentSpec = { role: 'vae', options: [src('Comfy-Org/Qwen-I
 
 /** 系統 → 必要な部品。1 ファイル完結の系統 (sd1 / sdxl) は空 */
 export const COMPONENT_CATALOG: Record<string, ComponentSpec[]> = {
+  [I14B]: [
+    UMT5,
+    { role: 'vae', options: [src('Comfy-Org/Wan_2.1_ComfyUI_repackaged', 'split_files/vae/wan_2.1_vae.safetensors', 254, 'Wan 2.1 VAE')] },
+  ],
   [A14B]: [
     UMT5,
     { role: 'vae', options: [

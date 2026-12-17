@@ -49,3 +49,7 @@ The app enables CPU offload, flash attention and VAE tiling. Offload uses system
 ## Development
 
 The video branch depends on `feat/image-lora-support` for adapter management. Video jobs use [the sd-server API](https://github.com/leejet/stable-diffusion.cpp/blob/master/examples/server/api.md) on loopback. See the [Wan model guide](https://github.com/leejet/stable-diffusion.cpp/blob/master/docs/models/wan.md) for backend details. Run `npm test -- tests/video.test.ts` for local HTTP fixture tests. Confirm actual generation, playback and memory use on the intended GPU before relying on a preset.
+
+## I2V A14B
+
+Choose **Wan 2.2 I2V A14B** in Video generation and download a matched pair from QuantStack/Wan2.2-I2V-A14B-GGUF. This workflow shares UMT5-XXL and Wan 2.1 VAE with T2V A14B. Attach one required starting image. Defaults are CFG 3.5, flow shift 5 and an automatic noise boundary of 0.9. Both stages support separate LoRAs. Use adapters trained for I2V.

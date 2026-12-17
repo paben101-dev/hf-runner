@@ -3,7 +3,7 @@ import fs from 'node:fs/promises'
 import path from 'node:path'
 import { L } from '@shared/i18n'
 import { sleep } from '@shared/async'
-import { A14B, WAN, VIDEO_FORMATS, validateVideo, type VideoClip, type VideoProgress, type VideoRequest } from '@shared/video'
+import { A14B, I14B, isA14B, WAN, VIDEO_FORMATS, validateVideo, type VideoClip, type VideoProgress, type VideoRequest } from '@shared/video'
 import { loraRequest } from './lora'
 import type { ServerManager } from './server'
 
@@ -53,7 +53,7 @@ export class VideoManager {
   }
 
   async formats() {
-    return formats(await request<Caps>(this.base() + '/capabilities'), this.server.getStatus().videoFamily === A14B)
+    return formats(await request<Caps>(this.base() + '/capabilities'), isA14B(this.server.getStatus().videoFamily))
   }
 
   async cancel() {
@@ -78,9 +78,9 @@ export class VideoManager {
   async generate(p: VideoRequest, progress: (s: VideoProgress) => void): Promise<VideoClip | null> {
     if (this.active) throw new Error(L('生成中です', 'A video is already being generated.'))
     const family = this.server.getStatus().videoFamily ?? WAN
-    const dual = family === A14B
+    const dual = isA14B(family)
     if (p.family && p.family !== family) throw new Error(L('動画モデルが変わりました', 'The video model changed. Check your settings.'))
-    validateVideo(p, dual)
+    validateVideo(p, dual, family === I14B)
     const base = this.base()
     const active: { url?: string; cancelled: boolean } = { cancelled: false }
     this.active = active
