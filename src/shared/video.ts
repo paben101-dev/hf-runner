@@ -82,7 +82,7 @@ export function validateVideo(p: VideoRequest, dual = false) {
   }
   if (!p.prompt.trim() || !VIDEO_FORMATS.includes(p.format) ||
       !int(p.width, 64, 1280) || !int(p.height, 64, 1280) || p.width % 32 || p.height % 32 ||
-      !int(p.frames, 5, 81) || (p.frames - 1) % 4 || !int(p.steps, 1, 100) ||
+      !int(p.frames, 1, 81) || (p.frames - 1) % 4 || !int(p.steps, 1, 100) ||
       !int(p.fps, 1, 60) || !int(p.seed, -1, 2147483647) ||
       ![p.cfg, p.shift].every(v => Number.isFinite(v) && v >= 0 && v <= 30))
     throw new Error(L('動画設定を確認してください', 'Check prompt, dimensions (multiples of 32), frames (4n + 1) and sampling settings.'))
