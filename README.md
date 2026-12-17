@@ -143,7 +143,7 @@ Install stable-diffusion.cpp, then search with "Image generation" checked (e.g. 
 - For text-to-image generation, leave references empty. To edit or combine images, choose **Add images**, attach up to ten PNG, JPEG or WebP files and reorder them with the arrows. Try “Keep the subject from image 1 and use the background from image 2.” Image CFG controls reference guidance. Higher values can cost extra inference time.
 - The app limits the longest input edge to 1536 pixels. Choose **Add as reference** on a gallery result to edit it again. References stay in memory and are cleared on model reload. Reattach them when reusing saved settings.
 
-For Qwen-Image Edit and Qwen-Image 2.1 (including Turbo), select **Add image input** in the Library after installing the required components, then reload the model. In **Image Generation**, choose one reference image and describe the edit. PE-I2I uses its own encoder. PE-T2I is text-only. The input image is not saved with the generation settings.
+For Qwen-Image Edit and Qwen-Image 2.1 (including Turbo), select **Add image input** in the Library after installing the required components, then reload the model. In **Image Generation**, add reference images in order and describe the edit. PE-I2I uses its own encoder. Qwen editing accepts up to ten references. Refer to them by number, such as “preserve the subject from image 1 and use the pose from image 2.” PE-T2I is text-only. The input image is not saved with the generation settings.
 
 ### Video generation
 

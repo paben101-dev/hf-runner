@@ -55,3 +55,15 @@ it('sends a Z-Image starting image and strength only when attached', async () =>
   expect(textOnly).not.toHaveProperty('init_image')
   expect(textOnly).not.toHaveProperty('strength')
 })
+
+it.each(['qwen_image', 'qwen_image_2.1', 'qwen_image_2.1_pe_i2i'])('preserves ordered references for %s', async diffusionFamily => {
+  const server = { on: vi.fn(), getStatus: () => ({ state: 'running', engine: 'sdcpp', port: 1234, referenceImageReady: true, diffusionFamily }) }
+  const manager = new ImageGenManager({ server: server as unknown as ServerManager, imagesDir: '' })
+  const refs = ['data:image/png;base64,AAAA', 'data:image/png;base64,BBBB']
+  const post = vi.fn().mockImplementation(async () => new Response('', { status: 400 }))
+  vi.stubGlobal('fetch', post)
+  await expect(manager.generate(params, refs)).rejects.toThrow(/400/)
+  expect(JSON.parse(post.mock.calls[0][1].body).ref_images).toEqual(refs)
+  await expect(manager.generate(params, Array(11).fill(refs[0]))).rejects.toThrow(/10/)
+  expect(post).toHaveBeenCalledTimes(1)
+})
