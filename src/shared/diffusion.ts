@@ -10,6 +10,7 @@ const ARCH_FAMILY: Record<string, string> = {
   sd2: 'sd2',
   sdxl: 'sdxl',
   sd3: 'sd3',
+  minimax_h3_image: 'minimax_h3_image',
   flux: 'flux',
   flux2: 'flux2',
   flux3: 'flux3',
@@ -123,6 +124,10 @@ export function detectDiffusionByKeys(keys: string[]): DiffusionInfo | null {
 
 /** ファイル名でしか区別できない派生 (Qwen-Image 2.1 の PE-T2I / PE-I2I は専用のテキストエンコーダーを使う) */
 export function refineFamilyByName(info: DiffusionInfo | null, fileName: string): DiffusionInfo | null {
+  if (/^minimax[-_]h3[-_]image[-_]pruned/i.test(fileName) && !/lora|control/i.test(fileName) &&
+      (!info || ['dit', 'unet', 'minimax_h3_image'].includes(info.family))) {
+    return { family: 'minimax_h3_image', singleFile: false }
+  }
   if (!info) return null
   // Official checkpoints share the filename model.safetensors, so include the repository directory.
   if (info.family === 'flux3' || (info.family === 'flux' && /flux[-_.]?3[-_ .]*(image[-_ .]*)?klein/i.test(fileName))) {
@@ -145,6 +150,7 @@ export const DIFFUSION_FAMILY_LABEL: Record<string, string> = {
   sd2: 'Stable Diffusion 2.x',
   sdxl: 'SDXL',
   sd3: 'Stable Diffusion 3',
+  minimax_h3_image: 'MiniMax-H3-Image',
   flux: 'FLUX.1',
   flux2: 'FLUX.2',
   flux3: 'FLUX.3 Image Klein',
@@ -205,7 +211,7 @@ export function flux3Marker(name: string): string | undefined {
 }
 
 export function supportsReferenceImage(family: string): boolean {
-  return isFlux3(family) || ['qwen_image', 'qwen_image_2.1', 'qwen_image_2.1_pe_i2i'].includes(family)
+  return family === 'minimax_h3_image' || isFlux3(family) || ['qwen_image', 'qwen_image_2.1', 'qwen_image_2.1_pe_i2i'].includes(family)
 }
 
 export interface ComponentSource {
@@ -307,7 +313,13 @@ const FLUX3_PARTS: ComponentSpec[] = [
 const QWEN21_VAE: ComponentSpec = { role: 'vae', options: [src('Comfy-Org/Qwen-Image-2.1', 'vae/qwen_image_2.1_vae_bf16.safetensors', 644, 'Qwen-Image 2.1 VAE')] }
 
 /** 系統 → 必要な部品。1 ファイル完結の系統 (sd1 / sdxl) は空 */
+export const H3_IMAGE_SIGMAS = [1, 0.9675236940383911, 0.8875485062599182, 0.75, 0.5327739119529724, 0.23200887441635132, 0]
+
 export const COMPONENT_CATALOG: Record<string, ComponentSpec[]> = {
+  minimax_h3_image: [
+    { role: 'vae', options: [src('Comfy-Org/MiniMax-H3-Image', 'vae/minimax_h3_image_vae_fp16.safetensors', 330, 'MiniMax-H3-Image VAE')] },
+    { role: 'llm', options: [src('PrunaAI/P-H3-Image-Comfy', 'text_encoders/p-h3-image_text_encoder_int8_convrot.safetensors', 5000, 'P-H3 Qwen3-VL 4B with connector and vision tower')] },
+  ],
   flux3: FLUX3_PARTS,
   flux3_base: FLUX3_PARTS,
   flux: [FLUX_VAE, CLIP_L, T5XXL],
@@ -362,6 +374,7 @@ export const isCatalogComponentPath = (rel: string) => CATALOG_PATHS.has(rel.toL
 
 /** 系統ごとの生成パラメータの既定値 (stable-diffusion.cpp のドキュメントに準拠) */
 export function familyDefaults(family: string, fileName = ''): { steps: number; cfgScale: number; width: number; height: number } {
+  if (family === 'minimax_h3_image') return { width: 1024, height: 1024, steps: 6, cfgScale: 1 }
   if (isFlux3(family)) return { width: 1024, height: 1024, steps: family === 'flux3' ? 16 : 20, cfgScale: family === 'flux3' ? 1 : 3.5 }
   if (family === 'flux') return /schnell/i.test(fileName) ? { steps: 4, cfgScale: 1, width: 1024, height: 1024 } : { steps: 20, cfgScale: 1, width: 1024, height: 1024 }
   if (family.startsWith('qwen_image_2.1')) return { steps: 20, cfgScale: 6, width: 1024, height: 1024 }

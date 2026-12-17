@@ -247,7 +247,7 @@ export function buildDiffusionEntries(files: HFFile[], repoId?: string): ModelEn
   const repoParams = repoId ? parseParamsB(repoId.split('/').pop() ?? '') : null
   return files
     .filter((f) => !(/flux[-_.]?3[-_ ]image[-_ ]klein/i.test(repoId ?? '') && /^ae\.safetensors$/i.test(f.path)))
-    .filter((f) => !f.path.includes('/') && /\.(safetensors|gguf)$/i.test(f.path) && f.size >= 100 * 1024 * 1024)
+    .filter((f) => (!f.path.includes('/') || /^diffusion_models\/minimax_h3_image_pruned[^/]*\.safetensors$/i.test(f.path)) && /\.(safetensors|gguf)$/i.test(f.path) && f.size >= 100 * 1024 * 1024)
     .map((f) => {
       const base = f.path.replace(/\.(safetensors|gguf)$/i, '')
       const quant = parseQuantName(f.path) ?? (/fp8|f8/i.test(base) ? 'FP8' : /fp16|f16/i.test(base) ? 'F16' : /bf16/i.test(base) ? 'BF16' : /fp32|f32/i.test(base) ? 'F32' : null)
